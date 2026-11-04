@@ -1,5 +1,5 @@
 import React from 'react';
-import { ffStrengthBuckets, ffStrengthStats } from '../stats.js';
+import { ffStrengthBuckets, ffStrengthScores, ffStrengthStats } from '../stats.js';
 import { formatShortDate } from '../utils.js';
 import { Card, Icon, Label } from './ui.jsx';
 import { theme } from '../theme.js';
@@ -14,7 +14,8 @@ export function StrengthCard({
   let [period, setPeriod] = (0, React.useState)("3M"),
     [off, setOff] = (0, React.useState)(0),
     [sel, setSel] = (0, React.useState)(null),
-    unit = e.unit || "lbs",
+    unit = "pts",
+    needsBW = ffStrengthScores(t, e).needsBodyWeight,
     stats = ffStrengthStats(period, t, e, off),
     buckets = ffStrengthBuckets(period, t, e, off, n, ov, ph),
     maxV = Math.max(...buckets.map(b => b.total), 1e-3),
@@ -36,7 +37,7 @@ export function StrengthCard({
       marginBottom: 2
     }}>{<Label style={{
       marginBottom: 0
-    }}>{"Strength Volume"}</Label>}</div>}{<div style={{
+    }}>{"Strength Output"}</Label>}</div>}{<div style={{
       display: "flex",
       alignItems: "center",
       justifyContent: canNav ? "center" : "flex-start",
@@ -108,7 +109,7 @@ export function StrengthCard({
       fontSize: 13,
       fontWeight: 700,
       color: picked.total > 0 ? theme.push : theme.muted
-    }}>{picked.total.toLocaleString()}{" "}{unit}{statusText ? " · " + statusText : ""}</span></> : <span style={{
+    }}>{Math.round(picked.total).toLocaleString()}{" "}{unit}{statusText ? " · " + statusText : ""}</span></> : <span style={{
       fontSize: 10,
       color: theme.muted
     }}>{"Tap a bar to see its total"}</span>}</div>}{<svg viewBox={"0 0 300 90"} preserveAspectRatio={"none"} style={{
@@ -156,5 +157,10 @@ export function StrengthCard({
       borderRadius: 999,
       background: p === period ? theme.text : "transparent",
       color: p === period ? theme.black : theme.muted
-    }}>{p}</button>)}</div>}</Card>;
+    }}>{p}</button>)}</div>}{<div style={{
+      fontSize: 10,
+      color: theme.muted,
+      marginTop: 10,
+      lineHeight: 1.5
+    }}>{"Points are relative to your own best on each exercise, so a heavier set scores more per rep."}{needsBW ? " Add your body weight in Settings to count bodyweight exercises." : ""}</div>}</Card>;
 }

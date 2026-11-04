@@ -54,7 +54,7 @@ export function HomeScreen({
     }}>{(() => {
     let d = (/* @__PURE__ */new Date()).getHours();
     return d < 12 ? "Good morning" : d < 17 ? "Good afternoon" : "Good evening";
-  })()}{", Shane."}</div>}</div>}</div>}{m ? null : <div style={{
+  })()}{e.name ? ", " + e.name + "." : "."}</div>}</div>}</div>}{m ? null : <div style={{
       background: "rgba(245,158,11,0.08)",
       border: "1px solid rgba(245,158,11,0.2)",
       borderRadius: 12,
