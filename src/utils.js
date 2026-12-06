@@ -1,5 +1,8 @@
 import { CARDIO_ACTIVITIES, DEFAULT_PHASES, STORAGE_PREFIX } from './constants.js';
 
+// One logged cardio day can hold several activities: the first on the entry itself, extras in `more`.
+export const cardioItems = r => r ? [{ type: r.type, duration: r.duration, distance: r.distance, output: r.output }, ...(Array.isArray(r.more) ? r.more : [])] : [];
+export const cardioSummary = r => cardioItems(r).map(i => activityLabel(i.type) + (i.duration ? ' ' + i.duration + ' min' : '') + (i.distance ? ' · ' + i.distance : '')).join(' + ');
 export const activityLabel = e => CARDIO_ACTIVITIES.find(t => t.k === e)?.l || e;
 
 export const resolveCardio = (e, t) => e?.cardio?.[t] ? e.cardio[t] : e?.peloton?.[t] ? {
@@ -90,7 +93,9 @@ export const getWeekAndDay = (e, t) => {
     };
   };
 
-export const dayAt = (e, t) => e >= 0 && e <= 5 ? t[e] : null;
+// A day entry that is a rest day: type 'rest' with nothing planned (the wizard writes these between training days).
+export const isRestEntry = d => !!d && d.type === 'rest' && !(Array.isArray(d.exercises) ? d.exercises.length : Object.values(d.exercises || {}).some(l => l && l.length));
+export const dayAt = (e, t) => e >= 0 && e <= 5 && !isRestEntry(t[e]) ? t[e] : null;
 
 export const loadFromStorage = async e => {
     try {
@@ -107,3 +112,6 @@ export const saveToStorage = async (e, t) => {
     } catch {}
   };
 
+
+// A set that counts toward PRs, volume, strength and muscle math: done and not a warm-up.
+export const isWorkSet = s => !!s && !!s.done && !s.warm;

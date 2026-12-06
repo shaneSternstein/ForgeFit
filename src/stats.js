@@ -1,5 +1,6 @@
-import { addDays, dayAt, formatShortDate, getToday, getWeekAndDay, isRoutineMode, makeRoutinePhase, parseDateKey, phaseForWeek, phaseKey, resolveExercises, startOfWeek, toDateKey } from './utils.js';
+import { cardioItems, isWorkSet, addDays, dayAt, formatShortDate, getToday, getWeekAndDay, isRoutineMode, makeRoutinePhase, parseDateKey, phaseForWeek, phaseKey, resolveExercises, startOfWeek, toDateKey } from './utils.js';
 import { CARDIO_ACTIVITIES, EXERCISE_LIBRARY } from './constants.js';
+import { FULL_LIBRARY } from './library.js';
 
 export function ffDayStatus(dt, e, n, ov, t, l, ph) {
   let dk = toDateKey(dt),
@@ -9,6 +10,7 @@ export function ffDayStatus(dt, e, n, ov, t, l, ph) {
   if (dk < sk) return "before";
   let logged = !!t[dk] || !!l[dk];
   if (logged) return "active";
+  if (e.pause && e.pause.from && dk >= e.pause.from && (!e.pause.to || dk <= e.pause.to)) return "rest";
   let {
       weekNum: wn,
       dayIndex: di
@@ -88,7 +90,10 @@ export function ffRefDate(period, off, rt) {
   return rt;
 }
 
-export function ffCardioStats(period, cat, l, e, off) {
+// Total of one cardio metric ('dist' or 'min') for an activity category on one logged day (a day can hold several activities).
+export const ffCatVal = (r, cat, metric) => cardioItems(r).reduce((a, i) => a + (ffNormType(i.type) === cat ? parseFloat(metric === 'min' ? i.duration : i.distance) || 0 : 0), 0);
+
+export function ffCardioStats(period, cat, l, e, off, metric) {
   let rt = getToday(),
     today = ffRefDate(period, off || 0, rt),
     start;
@@ -97,8 +102,8 @@ export function ffCardioStats(period, cat, l, e, off) {
   }
   let sk = toDateKey(start),
     tk = toDateKey(today),
-    entries = Object.entries(l).filter(([dk, r]) => ffNormType(r.type) === cat && dk >= sk && dk <= tk && parseFloat(r.distance) > 0),
-    total = entries.reduce((a, [, r]) => a + (parseFloat(r.distance) || 0), 0),
+    entries = Object.entries(l).filter(([dk, r]) => dk >= sk && dk <= tk && ffCatVal(r, cat, metric) > 0),
+    total = entries.reduce((a, [, r]) => a + ffCatVal(r, cat, metric), 0),
     rangeDays = Math.round((today - start) / 864e5) + 1,
     weeks = Math.max(rangeDays / 7, 1);
   return {
@@ -111,7 +116,7 @@ export function ffCardioStats(period, cat, l, e, off) {
   };
 }
 
-export function ffCardioBuckets(period, cat, l, e, off) {
+export function ffCardioBuckets(period, cat, l, e, off, metric) {
   let rt = getToday(),
     today = ffRefDate(period, off || 0, rt);
   if (period === "1W") {
@@ -122,7 +127,7 @@ export function ffCardioBuckets(period, cat, l, e, off) {
       let d = addDays(start, i),
         dk = toDateKey(d),
         r = l[dk],
-        v = r && ffNormType(r.type) === cat ? parseFloat(r.distance) || 0 : 0;
+        v = r ? ffCatVal(r, cat, metric) : 0;
       return {
         label: "MTWTFSS"[(d.getDay() + 6) % 7],
         total: v
@@ -139,7 +144,7 @@ export function ffCardioBuckets(period, cat, l, e, off) {
       for (let i = 0; i < 7; i++) {
         let dk = toDateKey(addDays(wStart, i)),
           r = l[dk];
-        r && ffNormType(r.type) === cat && (total += parseFloat(r.distance) || 0);
+        r && (total += ffCatVal(r, cat, metric));
       }
       return {
         label: formatShortDate(wStart),
@@ -160,9 +165,8 @@ export function ffCardioBuckets(period, cat, l, e, off) {
       md = new Date(today.getFullYear(), today.getMonth() - m, 1),
       total = 0;
     return Object.entries(l).forEach(([dk, r]) => {
-      if (ffNormType(r.type) !== cat) return;
       let rd = parseDateKey(dk);
-      rd.getFullYear() === md.getFullYear() && rd.getMonth() === md.getMonth() && (total += parseFloat(r.distance) || 0);
+      rd.getFullYear() === md.getFullYear() && rd.getMonth() === md.getMonth() && (total += ffCatVal(r, cat, metric));
     }), {
       label: md.toLocaleDateString("en-US", {
         month: "short"
@@ -222,8 +226,8 @@ export function ffStrengthScores(t, e) {
       sets = [];
     Object.entries(sess?.exercises || {}).forEach(([exId, arr]) => {
       let kind = ffExerciseKind(exId);
-      (arr || []).filter(s => s.done).forEach(s => {
-        let lr = ffSetLoadReps(kind, s, bodyWeight);
+      (arr || []).filter(isWorkSet).forEach(s => {
+        let lr = ffSetLoadReps(s.hold ? { kind: "timed" } : kind, s, bodyWeight);
         if (!lr) {
           kind.kind === "bodyweight" && (needsBodyWeight = true);
           return;
@@ -344,8 +348,8 @@ export function ffStatsForPeriod(period, t, l, e) {
     tk = toDateKey(today),
     sessions = Object.entries(t).filter(([D]) => D >= sk && D <= tk),
     rides = Object.entries(l).filter(([D]) => D >= sk && D <= tk),
-    totalMin = rides.reduce((a, [, r]) => a + (parseFloat(r.duration) || 0), 0),
-    totalCal = rides.reduce((a, [, r]) => a + (parseFloat(r.output) || 0), 0);
+    totalMin = rides.reduce((a, [, r]) => a + cardioItems(r).reduce((b, i) => b + (parseFloat(i.duration) || 0), 0), 0),
+    totalCal = rides.reduce((a, [, r]) => a + cardioItems(r).reduce((b, i) => b + (parseFloat(i.output) || 0), 0), 0);
   return {
     workouts: sessions.length + rides.length,
     strength: sessions.length,
@@ -373,13 +377,13 @@ export function ffExMeta(n) {
 }
 
 export function ffMuscleOf(name) {
-  let hit = EXERCISE_LIBRARY.find(x => x.name === name);
+  let hit = FULL_LIBRARY.find(x => x.name === name);
   return hit ? hit.muscle : "Other";
 }
 
 export function ffTrainedExercises(n, t) {
   let exMeta = ffExMeta(n),
-    loggedIds = [...new Set(Object.values(t).flatMap(sess => Object.entries(sess.exercises || {}).filter(([, sets]) => sets.some(S => S.done)).map(([id]) => id)))];
+    loggedIds = [...new Set(Object.values(t).flatMap(sess => Object.entries(sess.exercises || {}).filter(([, sets]) => sets.some(isWorkSet)).map(([id]) => id)))];
   return loggedIds.map(id => {
     let meta = exMeta[id] || {
       id,
@@ -397,8 +401,8 @@ export function ffTrainedExercises(n, t) {
 }
 
 export function ffExLog(exId, t) {
-  return Object.entries(t).filter(([, D]) => D.exercises?.[exId]?.some(S => S.done)).map(([D, q]) => {
-    let sets = q.exercises[exId].filter(S => S.done),
+  return Object.entries(t).filter(([, D]) => D.exercises?.[exId]?.some(isWorkSet)).map(([D, q]) => {
+    let sets = q.exercises[exId].filter(isWorkSet),
       topW = Math.max(...sets.map(S => parseFloat(S.weight) || 0));
     return {
       key: D,

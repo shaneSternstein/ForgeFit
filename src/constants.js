@@ -374,7 +374,9 @@ export const DEFAULT_PROGRAM_DAYS = [{
     }]
   }];
 
-export const EQUIPMENT_TYPES = ["Levergym", "Dumbbells", "Bodyweight", "Barbell", "Cable", "Machine", "Other"];
+export const EQUIPMENT_TYPES = ["Levergym", "Dumbbells", "Bodyweight", "Barbell", "Cable", "Machine", "Kettlebells", "Bands", "Smith machine", "Pull-up bar", "Other"];
+// The list before v13; settings saved by v12 stored the enabled ones from this list.
+export const LEGACY_EQUIPMENT = ["Levergym", "Dumbbells", "Bodyweight", "Barbell", "Cable", "Machine", "Other"];
 
 export const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -1024,7 +1026,11 @@ export const COLOR_PALETTE = [{
     value: "#64748B"
   }];
 
-export const STORAGE_PREFIX = "forgefit:";
+// Add ?fresh=1 (or #fresh) to the address to run against a separate, empty store ("forgefit-test:") so the first-run wizard shows and your real data is untouched.
+// ?fresh=reset (or #fresh-reset) also empties that test store first.
+const FRESH = typeof location !== "undefined" ? (location.search + location.hash) : "";
+export const STORAGE_PREFIX = /fresh/.test(FRESH) ? "forgefit-test:" : "forgefit:";
+if (/fresh[=-]?reset/.test(FRESH)) { try { Object.keys(localStorage).filter(k => k.startsWith("forgefit-test:")).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 
 export const PHASE_SUMMARIES = DEFAULT_PHASES.map(e => ({
     id: e.id,
