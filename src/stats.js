@@ -4,7 +4,7 @@ import { FULL_LIBRARY } from './library.js';
 
 export function ffDayStatus(dt, e, n, ov, t, l, ph) {
   let dk = toDateKey(dt),
-    sk = e.startDate,
+    sk = e.since || e.startDate,
     tk = toDateKey(getToday());
   if (dk > tk) return "future";
   if (dk < sk) return "before";
@@ -50,7 +50,7 @@ export function ffMonthGrid(md) {
 
 export function ffStreaks(e, n, ov, t, l, ph) {
   let today = getToday(),
-    sk = e.startDate,
+    sk = e.since || e.startDate,
     dayStreak = 0;
   ffDayStatus(today, e, n, ov, t, l, ph) === "active" && dayStreak++;
   let cur = addDays(today, -1);
@@ -98,7 +98,7 @@ export function ffCardioStats(period, cat, l, e, off, metric) {
     today = ffRefDate(period, off || 0, rt),
     start;
   if (period === "1W") start = startOfWeek(today), today = addDays(start, 6);else if (period === "1M") start = addDays(startOfWeek(today), -21), today = addDays(start, 27);else if (period === "3M") start = new Date(today.getFullYear(), today.getMonth() - 2, 1);else if (period === "1Y") start = new Date(today.getFullYear(), today.getMonth() - 11, 1);else {
-    start = parseDateKey(e.startDate), today = rt;
+    start = parseDateKey(e.since || e.startDate), today = rt;
   }
   let sk = toDateKey(start),
     tk = toDateKey(today),
@@ -155,7 +155,7 @@ export function ffCardioBuckets(period, cat, l, e, off, metric) {
   let monthsBack;
   if (period === "1Y") monthsBack = 11;else if (period === "All") {
     today = rt;
-    let start = parseDateKey(e.startDate);
+    let start = parseDateKey(e.since || e.startDate);
     monthsBack = (today.getFullYear() - start.getFullYear()) * 12 + (today.getMonth() - start.getMonth());
   } else monthsBack = 2;
   return Array.from({
@@ -253,7 +253,7 @@ export function ffStrengthStats(period, t, e, off) {
     today = ffRefDate(period, off || 0, rt),
     start;
   if (period === "1W") start = startOfWeek(today), today = addDays(start, 6);else if (period === "1M") start = addDays(startOfWeek(today), -21), today = addDays(start, 27);else if (period === "3M") start = new Date(today.getFullYear(), today.getMonth() - 2, 1);else if (period === "1Y") start = new Date(today.getFullYear(), today.getMonth() - 11, 1);else {
-    start = parseDateKey(e.startDate), today = rt;
+    start = parseDateKey(e.since || e.startDate), today = rt;
   }
   let scores = ffStrengthScores(t, e).byDate,
     sk = toDateKey(start),
@@ -315,7 +315,7 @@ export function ffStrengthBuckets(period, t, e, off, n, ov, ph) {
   let monthsBack;
   if (period === "1Y") monthsBack = 11;else if (period === "All") {
     today = rt;
-    let start = parseDateKey(e.startDate);
+    let start = parseDateKey(e.since || e.startDate);
     monthsBack = (today.getFullYear() - start.getFullYear()) * 12 + (today.getMonth() - start.getMonth());
   } else monthsBack = 2;
   return Array.from({
@@ -343,7 +343,7 @@ export function ffStrengthBuckets(period, t, e, off, n, ov, ph) {
 export function ffStatsForPeriod(period, t, l, e) {
   let today = getToday(),
     start;
-  if (period === "7D") start = addDays(today, -6);else if (period === "30D") start = addDays(today, -29);else if (period === "90D") start = addDays(today, -89);else start = parseDateKey(e.startDate);
+  if (period === "7D") start = addDays(today, -6);else if (period === "30D") start = addDays(today, -29);else if (period === "90D") start = addDays(today, -89);else start = parseDateKey(e.since || e.startDate);
   let sk = toDateKey(start),
     tk = toDateKey(today),
     sessions = Object.entries(t).filter(([D]) => D >= sk && D <= tk),
