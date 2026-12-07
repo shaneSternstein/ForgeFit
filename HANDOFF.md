@@ -253,3 +253,11 @@ Program menu > Schedule opens ScheduleSheet (src/components/program/ScheduleShee
 - Cycle edits: up/down reorder (swaps sessions, rests keep their slots), Remove, + Session, + Rest day (min 3 days, at least one session). Editing a cycle keeps today on the same day (anchorAfterEdit).
 - applySchedule: sets/clears settings.cycle and settings.shifts (Day 1 = start day), clears per-date overrides from the start day on, and freezes earlier dates (back to startDate, max 200 days) as per-date overrides so history keeps its layout. startDate is unchanged, so weeks and phases keep counting.
 - Program applies an automatic copy first (Saved programs) and shows an Undo toast.
+
+## Log: where should this go?
+Adding or editing an exercise on Log, for a day that follows the plan, shows a switch in the exercise editor itself (ExerciseEditorModal prop `scope`, testids scope-switch / scope-plan / scope-today): Every week (Routine) / This phase (Program) or Today only. The button reads e.g. "Add Exercise · Every week". Routine defaults to the plan, Program defaults to Today only. The plan choice goes through applyDayEdit('phase') and drops the date's one-day list (LogScreen commitList). ExercisePicker passes `scope` to its editor and hands the choice to onSelect(ex, scope). Swap and Remove keep their own Today / Program choice. Reorder stays today only. Days with no plan entry (rest days) get no switch and save for today. Test: tests/scope.e2e.py.
+
+## Program menu (consolidated)
+Program header: star (testid saved-star, opens Saved programs, filled when the current days+phases match a favorite) and the ... menu.
+Menu groups: Plan (Shape program opens on the Plan tab with Balance and Focus as tabs, Schedule, Reset this week to the plan) and Start over (Start a new program, Routine mode when not already on it). Removed rows: Phases & structure, Balance, Focus, Run setup again, Saved programs, Equipment (Settings has it).
+Start a new program sheet (testids start-guided / start-own / start-restart / start-continue): Guided setup opens the wizard, Build my own opens the wizard with own=true (the days step ends with "Build my plan" and uses blankPlan), Restart this plan from this week uses the old New program confirm. Test: tests/menu.e2e.py. Mockup: docs/forgefit-menu-mockups.html.
