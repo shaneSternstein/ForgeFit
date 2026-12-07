@@ -233,3 +233,23 @@ Progress is four segments: Overview, Strength, Cardio, History (`src/screens/Pro
 - Bug: New program / Run setup again set `startDate` to this week, and streaks, consistency and the "All" ranges only counted from `startDate`, so earlier history looked lost (data was never deleted).
 - Fix: `sinceOf(settings, sessions, rides)` in utils.js = Monday of the earliest of startDate, `settings.since`, first logged workout or ride. App passes a derived `view` settings (with `since`) to every screen; `startDate` still drives week numbers and phases. Days and weeks before `startDate` are judged by the current plan template carried backward (missed training days are missed), so weeks only count when they met the weekly requirement.
 - "Run setup again" now asks to confirm on Replace my program; New program confirm text updated. Tests in `tests/move.test.js` and `tests/wizard.e2e.py`.
+
+## Rolling cycles (v18.12)
+- A program can run on a cycle instead of a week: `settings.cycle` = length in days (absent = normal 7-day week), `days` has one entry per cycle position, `settings.shifts = [{from, by}]` pushes the cycle later from a date on. `getWeekAndDay(start, date, settings)` returns the cycle position as `dayIndex` (and now rounds the day count, so daylight saving no longer shifts dates before the start). `startDate` stays a Monday so week numbers, phases and the board still line up; Day 1 is today via a shift.
+- Wizard: Schedule (Fixed week / Rolling cycle), Rhythm (every other day, 2 on 1 off, 3 on 1 off) and 3 to 5 sessions; `cycleLayout(n, g)` and `RHYTHMS` in plan.js; `generatePlan` and `blankPlan` honour `a.sched`, `a.rhythm`. Saved snapshots keep `cycle` and `shifts`.
+- Move sheet on a cycle plan: This day only / Shift the cycle (`shiftCycle`) plus Skip this session (`skipSession`); Every week is hidden. Log subtitle shows "Day N of L".
+- `dayCard` returns `ti` (template index) alongside `i` (weekday); edits use `ti`. Not done: a Schedule editor to add or remove cycle days after setup (day edits and Move work; switch by running setup again).
+- Tests: `tests/cycle.test.js`, `tests/cycle.e2e.py`.
+- Snapshots also keep `mode` and `startDate`; restoring an automatic copy puts them back (Routine mode, week count). Favorites still load only the plan. Reason: New program switches Routine users to Week 1 / Phase 1, so Balance and Plan then show Phase 1 numbers (routine uses the last phase).
+
+## Reset to plan
+Per-date overrides (Move, Add exercise today, one-day edits) beat the template, so a stale one hides routine/plan edits (e.g. chest 17 vs 21.5). Program menu "Reset this week to the plan" clears this week's unlogged overrides (undo toast); the day sheet shows "Reset to plan" when that day has a saved list. Test: tests/reset.e2e.py.
+Routine-mode Balance (balanceRows) ignores per-date overrides before today: a routine week describes the plan, and lists baked on logged days hid routine edits (chest 17 vs 21.5). Reset this week skips logged days by design.
+
+## Schedule (change after setup)
+Program menu > Schedule opens ScheduleSheet (src/components/program/ScheduleSheet.jsx), logic in src/schedule.js (pure, tests/schedule.test.js; UI tests/schedule.e2e.py).
+- Switch fixed week <-> rolling cycle, rhythm (every other day / 2 on 1 off / 3 on 1 off), 3-6 sessions, training weekdays for a fixed week, start day (today, or tomorrow if today is started, up to 13 days out).
+- Sessions keep their exercises. Extra sessions go to "Not scheduled" (kept in the program); a short pool gets empty sessions.
+- Cycle edits: up/down reorder (swaps sessions, rests keep their slots), Remove, + Session, + Rest day (min 3 days, at least one session). Editing a cycle keeps today on the same day (anchorAfterEdit).
+- applySchedule: sets/clears settings.cycle and settings.shifts (Day 1 = start day), clears per-date overrides from the start day on, and freezes earlier dates (back to startDate, max 200 days) as per-date overrides so history keeps its layout. startDate is unchanged, so weeks and phases keep counting.
+- Program applies an automatic copy first (Saved programs) and shows an Undo toast.
