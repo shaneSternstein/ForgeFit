@@ -9,6 +9,23 @@
 - Automated browsers skip it (`navigator.webdriver`) unless the URL has `#whatsnew`, so e2e tests are unaffected. Test: `node tests/release.test.js`, `python3 tests/stretch.e2e.py`.
 - Dev pushes may reuse the entry for the upcoming live version; do not leave it describing something that is not in the build.
 
+## First-week intro (Dec 7, dev only)
+- src/components/Intro.jsx. Five swipeable cards after the setup wizard; card 5 (Add to home screen) only when not opened from the home screen (display-mode standalone / navigator.standalone). iPhone shows Share > Add to Home Screen, other browsers show menu > Install app.
+- Cards 1-4 dissolve through real screenshots in intro/*.webp (2.6 s hold, 0.7 s fade, tap to pause, reduced motion shows the last step). Regenerate after Log changes: node build.js && python3 tools/intro-shots.py. Deploy copies intro/ next to index.html.
+- Shown when onboarding finishes (meta.introSeen). Not shown in automated browsers unless #intro. Replay: Settings > Replay the intro. Existing users never see it automatically.
+- Also in this change: Finish workout uses the button gradient (no longer the day color); the Log backup banner waits until there is a finished workout.
+- Tests: tests/intro.e2e.py; nudge.e2e.py seeds a finished workout.
+
+## App icon and manifest (Dec 7, dev only)
+- Icon: "Both arms forward". The F from the title font (Fira Sans Black Italic, src/fonts/fira-900i.woff) with both arms cut forward at one shared angle, button gradient (#D61F35 > #F0402F > #FF7A2A) on #0B0B0C.
+- Source: icons/icon.py (geometry), icons/icon.svg (master). PNGs: icon-1024, icon-512, icon-192, icon-maskable-512 (F at 50% for Android masks), apple-touch-icon (180), favicon-32, favicon.svg.
+- manifest.webmanifest (name, standalone, colors, icons) and four link tags in index_template.html. Chrome reports no installability errors.
+- Deploy: icons/ and manifest.webmanifest must be copied to the repo root next to index.html.
+- Mockups: docs/forgefit-app-icon-final.html and earlier rounds in docs/.
+- Service worker: `sw.js` (no caching, fetch passthrough) is registered from main.jsx on http(s) only so Android offers a real install with the manifest icon; deploy must copy sw.js next to index.html.
+- Dev vs live icon: `python3 tools/dev-icons.py` builds `icons-dev/` (blue F with a DEV tag) and a manifest named ForgeFit Dev. When syncing to forgefit-dev, copy `icons-dev/*` over `icons/` (manifest.webmanifest too, from icons-dev). Never copy icons-dev to live. Help link renamed to "Getting started guide" (Settings row and info sheets).
+- Info icon (dev only, Dec 7): `InfoButton` left of Settings in the top bar (App.jsx), `InfoSheet.jsx` holds `HELP` text per tab (log/program/progress) and a Replay the intro link; test `tests/info.e2e.py`; mockup docs/forgefit-info-sheets-mockup.html. Not built yet: one-time tips (first target, first finished week).
+
 ## Targets and progression (v19)
 - Log exercise card order: target block (this week, big weight and reps, change tags, chip, reason) > Last week/Last time line > note block > set rows. After the first checked set the target folds to one line. Closed cards show "Target 45 × 10 · +1 rep" or "New · no target yet". Checked sets show a +N/-N rep delta against last time. Checking a set accepts the grey target numbers (no Use button).
 - Engine: `nextTarget(ex, last, prog, todayKey)` in `src/log.js` returns `{kind:'up'|'rep'|'repeat', weight, reps, ...}`. Rules: all work sets hit the same reps -> add `step` reps up to the top of the range; one short set or fewer sets than planned -> repeat; top of the range on every set -> add the weight jump and drop to the bottom of the range; reps clamp into the current phase range; 3+ weeks since last time (`GAP_DAYS` 21) -> repeat last time. Pyramids, top set + back-offs and AMRAP are deliberately not modelled yet.
@@ -295,3 +312,11 @@ Start a new program sheet (testids start-guided / start-own / start-restart / st
 - Shows sessions done of planned ("Plan met" / "N missed"), volume (work sets, weight x reps, formatted like 31.4k) with % vs the week before, records count with names, and a one-line note of muscles short of / above their aim (from the 1W Balance data).
 - "Details ›" lists the week's workouts (label, exercise count, volume); missed days read "Missed"; tapping a done row opens that workout.
 - Tests: progress.test.js (last week card), progress.e2e.py.
+
+## Info decks (per tab)
+- Info icon (top bar, left of Settings) opens a full-screen swipeable deck for the current tab (Log / Program / Progress).
+- Components: `src/components/InfoSheet.jsx` (deck UI), `src/helpDecks.js` (slide text, frames, legends). Pictures are `help/<id>.webp`, loaded lazily from the site root.
+- Pictures are regenerated from the real app with `python3 tools/help-shots.py` (seed account in `tools/help-shots/`). Re-run after UI changes that affect a pictured screen.
+- Deploy must copy `help/` and `sw.js`. Tests: `tests/info.e2e.py`.
+- Settings > "Getting started guide" replays the first-week intro cards (separate from these decks).
+- After retaking pictures, run `python3 tools/help-trim.py` then `python3 tools/help-split.py` (splits tall pictures into two readable views and writes src/helpSplit.js), then rebuild.
