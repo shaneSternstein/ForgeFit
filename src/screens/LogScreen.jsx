@@ -21,7 +21,7 @@ import { stretchCfg, stretchList } from '../stretches.js';
 import { applyDayEdit } from '../program.js';
 import { weekChoices, isStarted } from '../move.js';
 import { BackupNudge } from '../components/BackupNudge.jsx';
-import { TargetBlock, LastLine, NoteBlock, progLabel, targetLine, targetColor } from '../components/log/TargetBlock.jsx';
+import { TargetBlock, LastLine, NoteBlock, ProgPill, progLabel, targetLine, targetColor } from '../components/log/TargetBlock.jsx';
 import { newSet, buildSets, checkValues, dayPlan, defaultJump, estMinutes, exerciseKind, fmtNum, ghostFor, jumpFor, lastPerformance, listSig, nextSetInfo, nextTime, nextTarget, progOf, parseBand, recapStats, replaceInTemplate, removeFromTemplate, templateHas, trendOf, setsDoneCount, WEEK_LETTERS, workSets, findPRs } from '../log.js';
 
 export const DOCK_BOTTOM = 'calc(58px + env(safe-area-inset-bottom, 8px))';
@@ -30,6 +30,7 @@ const navBtn = disabled => ({ background: theme.steel, border: 'none', borderRad
 export const chipS = on => ({ display: 'inline-flex', alignItems: 'center', height: 28, padding: '0 12px', borderRadius: 7, border: 'none', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', fontFamily: 'inherit', cursor: 'pointer', background: on ? theme.text : theme.steel, color: on ? theme.black : theme.text, whiteSpace: 'nowrap' });
 const mono = { fontSize: 9, fontWeight: 700, fontFamily: theme.font, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted };
 
+const pillBtn = { background: 'transparent', border: `1px solid #3A3A3E`, borderRadius: 999, color: theme.text, fontSize: 12, fontWeight: 700, padding: '8px 14px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 export function LogScreen({ settings, sessions, rides, days, overrides, phases, draft, setDraft, onSaveSession, onSaveRide, onSaveOverrides, onSaveDays, onSaveSettings, notes, onSaveNotes, onOpenProgress, startRest, skipRest, restActive, beep, dockBottom = DOCK_BOTTOM }) {
   const [r, setR] = React.useState(0), [open, setOpen] = React.useState(null);
   const [menu, setMenu] = React.useState(null), [sheet, setSheet] = React.useState(null), [setMenuFor, setSetMenuFor] = React.useState(null);
@@ -272,9 +273,10 @@ export function LogScreen({ settings, sessions, rides, days, overrides, phases, 
             {!locked && <button aria-label="Exercise menu" onClick={() => setMenu(x.id)} style={{ background: theme.carbon, border: 'none', borderRadius: 8, width: 34, height: 28, color: theme.sub, fontSize: 16, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="more" size={18} color={theme.sub} /></button>}
           </div>
           {sk && <div style={{ fontSize: 12, color: theme.sub, margin: '10px 0' }}>{'Skipped today. Open the menu to undo.'}</div>}
-          {kind === 'loaded' && !sk && tg && <TargetBlock tg={tg} ex={x} unit={unit} folded={wdone.length > 0} />}
+          {kind === 'loaded' && !sk && tg && <TargetBlock tg={tg} ex={x} unit={unit} folded={wdone.length > 0} onProg={() => setSheet({ t: 'jump', id: x.id })} />}
           {kind === 'loaded' && !sk && <LastLine last={last} today={key} tg={tg} />}
-          {!sk && <NoteBlock text={notes[x.id]} />}
+          {kind === 'loaded' && !sk && !locked && last && (!tg || wdone.length > 0) && <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '8px 0 0' }}><ProgPill onClick={() => setSheet({ t: 'jump', id: x.id })} /></div>}
+          {!sk && <NoteBlock text={notes[x.id]} onClick={() => setSheet({ t: 'note', id: x.id })} />}
           {!sk && <>
             <div style={{ display: 'grid', gridTemplateColumns: '30px 46px 1fr 1fr 44px', gap: 6, margin: '8px 0 4px', ...mono }}>
               <span>{'Set'}</span><span style={{ textAlign: 'center' }}>{'Last'}</span><span style={{ textAlign: 'center', gridColumn: kind === 'timed' ? '3 / span 2' : undefined }}>{kind === 'timed' ? 'Time' : kind === 'bodyweight' ? '+' + unit : unit}</span>{kind !== 'timed' && <span style={{ textAlign: 'center' }}>{'Reps'}</span>}<span style={{ textAlign: 'center' }}>{'✓'}</span>
@@ -282,10 +284,10 @@ export function LogScreen({ settings, sessions, rides, days, overrides, phases, 
             {sets.map((s, i) => { if (!s.warm) n++; const gh = g[i] || {}, lg = lgh[i] || {}, lt = lg.weight ? (kind === 'timed' ? lg.weight + 's' : fmtNum(parseFloat(lg.weight) || 0) + '×' + (lg.reps || '?')) : '', rd = s.done && !s.warm && kind === 'loaded' && parseFloat(lg.reps) > 0 && parseFloat(s.reps) > 0 && parseFloat(s.weight) === parseFloat(lg.weight) ? (parseFloat(s.reps) - parseFloat(lg.reps)) : 0;
               return <SetRow key={s.k || 'i' + i} kind={kind} set={s} num={n} ghost={gh} lastText={last ? lt : ''} trend={trendOf(s, lg)} repDelta={rd} readOnly={locked} holdOn={!!hold && hold.id === x.id && hold.i === i} holdElapsed={hold ? Math.floor((Date.now() - hold.start) / 1000) : 0}
                 onChange={(f, v) => editSet(x.id, i, { [f]: v })} onCheck={() => check(x, i)} onDelete={() => delSet(x, i)} onLabel={() => setSetMenuFor({ id: x.id, i })} onHoldStart={() => startHold(x, i)} />; })}
-            {!locked && <div style={{ display: 'flex', justifyContent: 'space-between', margin: '6px 2px 0' }}>
-              <button onClick={() => addSet(x)} style={{ background: 'none', border: 'none', color: theme.sub, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '6px 0' }}>{'+ Set'}</button>
-              {kind === 'loaded' && (last || tg) && <button aria-label="Change progression" data-testid="prog-link" onClick={() => setSheet({ t: 'jump', id: x.id })} style={{ background: 'none', border: 'none', color: theme.sub, fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', padding: '6px 0' }}>{progLabel(prog, unit, jump) + ' ▾'}</button>}
-              {kind === 'loaded' && <button onClick={() => addWarm(x)} style={{ background: 'none', border: 'none', color: theme.sub, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: '6px 0' }}>{'+ Warm-up'}</button>}
+            {!locked && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '10px 0 4px' }}>
+              <button onClick={() => addSet(x)} style={pillBtn}>{'+ Set'}</button>
+              {kind === 'loaded' && <button onClick={() => addWarm(x)} style={pillBtn}>{'+ Warm-up'}</button>}
+              {!notes[x.id] && <button aria-label="Add note" data-testid="add-note" onClick={() => setSheet({ t: 'note', id: x.id })} style={pillBtn}>{'+ Note'}</button>}
             </div>}
           </>}
         </div>;
@@ -313,7 +315,7 @@ export function LogScreen({ settings, sessions, rides, days, overrides, phases, 
     {hold && holdEx && <HoldDock bottom={dockBottom} elapsed={Math.floor((Date.now() - hold.start) / 1000)} band={parseBand(holdEx.reps)} setNum={(exSets[hold.id] || []).slice(0, hold.i + 1).filter(s => !s.warm).length} onStop={stopHold} onCancel={() => setHold(null)} />}
 
     {menu && (() => { const x = list.find(e => e.id === menu), i = list.findIndex(e => e.id === menu); return x && <ExerciseMenu ex={x} skipped={!!skipped[x.id]} jump={jumpOf(x.id)} unit={unit} canMoveUp={i > 0} canMoveDown={i < list.length - 1} canSetAll={exerciseKind(x) !== 'timed'} inProgram={templateHas(plan.base, phaseKey(plan.phase), x.id)} onClose={() => setMenu(null)}
-      onGuide={() => setSheet({ t: 'guide', id: x.id })} onEdit={() => setSheet({ t: 'edit', id: x.id })} onSwap={() => setSheet({ t: 'swap', id: x.id })} onSkip={() => { const on = !skipped[x.id]; patch(d => ({ ...d, skipped: { ...(d.skipped || {}), [x.id]: on } })); if (on) { const nxt = list.find(e => e.id !== x.id && !skipped[e.id] && !workDone(e)); setOpen(nxt ? nxt.id : NONE); } }} onHistory={() => setSheet({ t: 'history', id: x.id })} onJump={() => setSheet({ t: 'jump', id: x.id })} onMove={d => doMove(x, d)} onSetAll={() => setSheet({ t: 'setall', id: x.id })} onRemoveToday={() => setSheet({ t: 'remove', id: x.id, mode: 'today' })} onRemoveProgram={() => setSheet({ t: 'remove', id: x.id, mode: 'program' })} onNote={() => setSheet({ t: 'note', id: x.id })} />; })()}
+      onGuide={() => setSheet({ t: 'guide', id: x.id })} onEdit={() => setSheet({ t: 'edit', id: x.id })} onSwap={() => setSheet({ t: 'swap', id: x.id })} onSkip={() => { const on = !skipped[x.id]; patch(d => ({ ...d, skipped: { ...(d.skipped || {}), [x.id]: on } })); if (on) { const nxt = list.find(e => e.id !== x.id && !skipped[e.id] && !workDone(e)); setOpen(nxt ? nxt.id : NONE); } }} onHistory={() => setSheet({ t: 'history', id: x.id })} onJump={() => setSheet({ t: 'jump', id: x.id })} onMove={d => doMove(x, d)} onSetAll={() => setSheet({ t: 'setall', id: x.id })} onRemoveToday={() => setSheet({ t: 'remove', id: x.id, mode: 'today' })} onRemoveProgram={() => setSheet({ t: 'remove', id: x.id, mode: 'program' })} />; })()}
     {sheet && (() => { const x = list.find(e => e.id === sheet.id); if (!x) return null;
       if (sheet.t === 'swap') return <SwapSheet ex={x} ctx={{ settings, days, overrides, sessions, list, todayKey: key }} canReplace={!!plan.base} onClose={() => setSheet(null)} onSwap={(c, mode) => doSwap(x, c, mode)} />;
       if (sheet.t === 'history') return <HistorySheet ex={x} sessions={sessions} dateKey={key} onClose={() => setSheet(null)} />;

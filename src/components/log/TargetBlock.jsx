@@ -20,8 +20,10 @@ export function whyText(tg, ex) {
   return i >= 0 ? 'Set ' + (i + 1) + ' got ' + tg.lastSets[i] + ' last time. Hit ' + tg.fromReps + ' on every set before adding a rep.' : 'Repeat last time.';
 }
 
+export const ProgPill = ({ onClick }) => <button type="button" aria-label="Change progression" data-testid="prog-link" onClick={onClick} style={{ fontSize: 10.5, fontWeight: 700, color: theme.sub, border: `1px solid ${theme.border}`, background: theme.steel, borderRadius: 999, padding: '4px 10px', whiteSpace: 'nowrap', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0 }}>{'Progression ▾'}</button>;
+
 // This week: the target in big numbers, the change as small tags on them, the reason in the smallest text.
-export function TargetBlock({ tg, ex, unit, folded }) {
+export function TargetBlock({ tg, ex, unit, folded, onProg }) {
   const c = targetColor(tg), chip = <span style={{ fontSize: 11, fontWeight: 800, color: tg.kind === 'repeat' ? theme.text : theme.black, background: tg.kind === 'up' ? theme.gold : tg.kind === 'rep' ? theme.up : theme.raised, borderRadius: 5, padding: '3px 7px', whiteSpace: 'nowrap' }}>{chipText(tg)}</span>;
   if (folded) return <div data-testid="hint-folded" data-kind={tg.kind} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: theme.carbon, borderRadius: 10, padding: '9px 12px', margin: '12px 0 0' }}>
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={cap}>{'This week'}</span><span style={{ ...disp, fontSize: 18, color: theme.text }}>{fmtNum(tg.weight) + ' × ' + tg.reps}</span></div>{chip}</div>;
@@ -32,7 +34,7 @@ export function TargetBlock({ tg, ex, unit, folded }) {
       <div style={{ flex: 1, whiteSpace: 'nowrap' }}><span style={{ ...disp, fontSize: 32, lineHeight: '36px', color: up ? theme.gold : theme.text }}>{fmtNum(tg.weight)}</span><span style={{ fontSize: 13, color: theme.sub, fontWeight: 700 }}>{' ' + unit}</span>{up && <span style={tagStyle(theme.gold)}>{'+' + fmtNum(Math.round((tg.weight - tg.from) * 100) / 100)}</span>}</div>
       <div style={{ flex: 1, whiteSpace: 'nowrap' }}><span style={{ ...disp, fontSize: 32, lineHeight: '36px', color: rep ? theme.up : theme.text }}>{tg.reps}</span><span style={{ fontSize: 13, color: theme.sub, fontWeight: 700 }}>{' reps'}</span>{up && <span style={tagStyle(theme.sub)}>{'↓ from ' + tg.fromReps}</span>}{rep && <span style={tagStyle(theme.up)}>{'+' + (tg.reps - tg.fromReps)}</span>}</div>
     </div>
-    <div style={{ fontSize: 10.5, color: theme.muted, marginTop: 6, lineHeight: 1.4 }}>{whyText(tg, ex)}</div>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6 }}><span style={{ fontSize: 10.5, color: theme.muted, lineHeight: 1.4 }}>{whyText(tg, ex)}</span>{onProg && <ProgPill onClick={onProg} />}</div>
   </div>;
 }
 
@@ -50,10 +52,10 @@ export function LastLine({ last, today, tg }) {
     </span></div>;
 }
 
-export function NoteBlock({ text }) {
+export function NoteBlock({ text, onClick }) {
   if (!text) return null;
-  return <div data-testid="note-block" style={{ display: 'flex', gap: 8, margin: '8px 0 0', background: theme.carbon, borderLeft: `2px solid ${theme.gold}`, borderRadius: 6, padding: '7px 10px' }}>
-    <span style={{ fontSize: 12, color: theme.sub }}>{'✎'}</span><span style={{ fontSize: 12.5, color: theme.text, lineHeight: 1.4, whiteSpace: 'pre-line' }}>{text}</span></div>;
+  return <button type="button" aria-label="Edit note" data-testid="note-block" onClick={onClick} style={{ display: 'flex', gap: 8, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', border: 'none', borderLeft: `2px solid ${theme.gold}`, margin: '8px 0 0', background: theme.carbon, borderRadius: 6, padding: '7px 10px' }}>
+    <span style={{ fontSize: 12, color: theme.sub }}>{'✎'}</span><span style={{ fontSize: 12.5, color: theme.text, lineHeight: 1.4, whiteSpace: 'pre-line' }}>{text}</span></button>;
 }
 
 export const progLabel = (p, unit, jump) => (p.mode === 'none' ? 'no suggestion' : p.mode === 'weight' ? 'same reps' : '+' + p.step + ' rep' + (p.step === 1 ? '' : 's') + ' a week') + (p.mode === 'none' ? '' : ' · jump ' + fmtNum(jump));

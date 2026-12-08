@@ -127,7 +127,7 @@ with sync_playwright() as p:
     pg.get_by_role('dialog').get_by_role('button', name='2.5', exact=True).click(); sheet_btn(pg, 'This exercise only').click(); sheet_btn(pg, 'Save').click(); pg.wait_for_timeout(200)
     st = store(pg, 'settings:user')
     check(st.get('exJump', {}).get('inc_bench') == 2.5 and not st.get('weightJump'), 'jump override saved for this exercise only')
-    check('jump 2.5' in pg.get_by_role('button', name='Change progression').inner_text(), 'the "jump" link shows the override')
+    check('Progression' in pg.get_by_role('button', name='Change progression').inner_text(), 'the Progression pill is on the target')
 
     # ---- history
     pg.get_by_role('button', name='Exercise menu').click(); pg.get_by_role('dialog').get_by_text('History').click(); pg.wait_for_timeout(150)
@@ -136,9 +136,12 @@ with sync_playwright() as p:
     pg.mouse.click(195, 30); pg.wait_for_timeout(150)
 
     # ---- note
-    pg.get_by_role('button', name='Exercise menu').click(); pg.get_by_role('dialog').get_by_text('Add note').click()
+    pg.get_by_role('button', name='Add note').first.click(); pg.wait_for_timeout(150)
     pg.get_by_label('Exercise note').fill('Seat 4, wide grip'); sheet_btn(pg, 'Save note').click(); pg.wait_for_timeout(200)
     check(pg.get_by_text('Seat 4, wide grip').count() == 1 and store(pg, 'data:exerciseNotes').get('inc_bench') == 'Seat 4, wide grip', 'note saved and shown')
+    pg.get_by_test_id('note-block').click(); pg.wait_for_timeout(150)
+    check(pg.get_by_label('Exercise note').input_value() == 'Seat 4, wide grip', 'tapping the note opens it to edit'); pg.get_by_role('button', name='Cancel').click() if pg.get_by_role('button', name='Cancel').count() else pg.mouse.click(195, 30); pg.wait_for_timeout(150)
+    check(pg.get_by_role('button', name='Add note').count() == 0, 'once a note exists the + Note link is gone')
 
     # ---- swap (no sets logged on Incline: replaced), just today
     pg.get_by_role('button', name='Exercise menu').click(); pg.get_by_role('dialog').get_by_text('Swap exercise').click(); pg.wait_for_timeout(250)
