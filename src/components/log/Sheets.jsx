@@ -4,24 +4,28 @@ import { Sheet, MenuRow } from './Sheet.jsx';
 import { PrimaryButton } from '../ui.jsx';
 import { GuideSheet } from './GuideSheet.jsx';
 import { JUMP_CHOICES, fmtNum, swapCandidates, weeksAgo, lastSessions, exerciseKind, parseBand } from '../../log.js';
+import { TOTAL, startChoices, historyOf, suggestCut, formatName, unitLabel } from '../../weightFormat.js';
+import * as B from '../../backup.js';
 import { formatShortDate, parseDateKey } from '../../utils.js';
 
 const seg = on => ({ flex: 1, padding: '10px 4px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: on ? theme.text : 'transparent', color: on ? theme.black : theme.sub });
 const chip = on => ({ padding: '8px 16px', borderRadius: 7, border: `1px solid ${on ? theme.text : theme.border}`, background: on ? theme.text : 'transparent', color: on ? theme.black : theme.sub, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' });
 const segWrap = { display: 'flex', gap: 4, background: theme.carbon, border: 'none', borderRadius: 10, padding: 4, marginBottom: 12 };
 
-export function ExerciseMenu({ ex, skipped, jump, unit, canMoveUp, canMoveDown, canSetAll, inProgram, onClose, onGuide, onEdit, onSwap, onSkip, onHistory, onJump, onMove, onSetAll, onRemoveToday, onRemoveProgram }) {
+export function ExerciseMenu({ ex, skipped, jump, unit, canMoveUp, canMoveDown, canSetAll, inProgram, onClose, onGuide, onEdit, onSwap, onSkip, onHistory, onJump, onMove, onSetAll, onRemoveToday, onRemoveProgram, wfmt, onFormat, onPlates }) {
   const wrap = f => () => { onClose(); f(); };
   return <Sheet title={ex.name} onClose={onClose}>
-    <MenuRow title="How to" sub="Photos and steps" onClick={wrap(onGuide)} />
+    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted, margin: '14px 0 0' }}>{'This exercise today'}</div>
+    <MenuRow title="History" sub="Last 3 sessions of this exercise" onClick={wrap(onHistory)} />
+    <MenuRow title={skipped ? 'Undo skip' : 'Skip today'} sub={skipped ? 'Bring it back into today’s workout' : 'Marks it skipped, not missed'} onClick={wrap(onSkip)} />
+    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted, margin: '14px 0 0' }}>{'Weights'}</div>
+    {canSetAll && <MenuRow title="Set all weights" sub="One weight for every set not yet checked" right={<span />} onClick={wrap(onSetAll)} />}
+    {exerciseKind(ex) === 'loaded' && onFormat && <MenuRow title="Weight format" sub={'Now: ' + (wfmt || 'Total')} onClick={wrap(onFormat)} />}
+    {exerciseKind(ex) === 'loaded' && onPlates && <MenuRow title="Plates" sub="What to load on each side" onClick={wrap(onPlates)} />}
+    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted, margin: '14px 0 0' }}>{'Exercise'}</div>
     <MenuRow title="Edit exercise" sub="Sets, target and how it is logged, for today" onClick={wrap(onEdit)} />
     <MenuRow title="Swap exercise" sub="Same muscles, your equipment" onClick={wrap(onSwap)} />
-    <MenuRow title={skipped ? 'Undo skip' : 'Skip today'} sub={skipped ? 'Bring it back into today’s workout' : 'Marks it skipped, not missed'} onClick={wrap(onSkip)} />
-    <MenuRow title="History" sub="Last 3 sessions of this exercise" onClick={wrap(onHistory)} />
-    {exerciseKind(ex) === 'loaded' && <MenuRow title="Weight jump" sub={'Currently ' + fmtNum(jump) + ' ' + unit} onClick={wrap(onJump)} />}
-    {canMoveUp && <MenuRow title="Move up" right={<span />} onClick={wrap(() => onMove(-1))} />}
-    {canMoveDown && <MenuRow title="Move down" right={<span />} onClick={wrap(() => onMove(1))} />}
-    {canSetAll && <MenuRow title="Set all weights" sub="One weight for every set not yet checked" right={<span />} onClick={wrap(onSetAll)} />}
+    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted, margin: '14px 0 0' }}>{'Remove'}</div>
     <MenuRow title={inProgram ? 'Remove from today' : 'Remove exercise'} sub={inProgram ? 'Only this day. The program keeps it.' : 'It was added for today only'} danger right={<span />} onClick={wrap(onRemoveToday)} />
     {inProgram && <MenuRow title="Remove from program" sub="Every week of this phase, on this day" danger right={<span />} onClick={wrap(onRemoveProgram)} />}
   </Sheet>;
@@ -145,4 +149,100 @@ export function RemoveSheet({ ex, mode, logged, onClose, onConfirm }) {
       <button aria-label="Confirm remove" onClick={onConfirm} style={{ flex: 1, background: theme.accent, border: 'none', borderRadius: 8, padding: '13px 4px', color: theme.white, fontSize: 14, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{'Remove'}</button>
     </div>
   </Sheet>;
+}
+
+// How this exercise is typed: Total (default), Per side (+ starting weight) or Each. History conversion lives here too.
+export function WeightFormatSheet({ ex, unit, F, sessions, target, jump, onJump, onClose, onSave, onConvert }) {
+  const [ask, setAsk] = React.useState(null);
+  const [f, setF] = React.useState(F.f), [st, setSt] = React.useState(F.f === 'side' ? F.s : startChoices(unit)[0][0]), [custom, setCustom] = React.useState('');
+  const [cut, setCut] = React.useState(null), [done, setDone] = React.useState(null);
+  const startN = custom !== '' && Number(custom) >= 0 ? Number(custom) : st, cur = f === 'side' ? { f, s: startN } : { f, s: 0 };
+  const hist = React.useMemo(() => historyOf(sessions, ex.id), [sessions, ex.id]), sug = suggestCut(hist);
+  const cutIdx = cut === null ? (sug >= 0 ? sug : hist.length - 1) : cut, saved = F.f === 'side';
+  const opts = [['total', 'Total', 'What the whole lift weighs. The default.'], ['side', 'Per side', 'The weight on one side. The app adds the starting weight and saves the total.'], ['each', 'Each', 'The number on one dumbbell. Saved as you type it.']];
+  const eg = f === 'side' ? 'You type 70 and ' + (startN + 140) + ' ' + unit + ' is saved (' + startN + ' + 2 × 70). Charts, targets and records use the total.' : f === 'each' ? 'Saved as typed. The card shows "' + unit + ' each".' : 'Saved as typed. The card shows the whole weight.';
+  const changed = f !== F.f || (f === 'side' && startN !== F.s), line = { fontSize: 12, color: theme.sub, lineHeight: 1.5 };
+  const run = async () => { const n = await onConvert(hist[cutIdx].dk, F, cutIdx === hist.length - 1, false); setDone(n); };
+  const back = async () => { const n = await onConvert(hist[cutIdx].dk, F, cutIdx === hist.length - 1, true); setDone(-n); };
+  if (ask) {
+    const S = ask.s, bests = hist.map(h => h.best), below = bests.length > 0 && bests.every(b => b < S), jumpSide = sug >= 0, n = jumpSide ? sug + 1 : hist.length, lastSide = hist[n - 1].best, cutDk = hist[n - 1].dk;
+    const clue = jumpSide ? 'A clue: your weights jump from ' + hist[sug].best + ' to ' + hist[sug + 1].best + ' after ' + formatShortDate(parseDateKey(hist[sug].dk)) + '. Sessions up to there look per side, later ones already look like totals.' : below ? 'A clue: every weight you logged is under the ' + S + ' start. A total cannot weigh less than the bar, so these were most likely per side.' : 'No clue either way. Every weight is a number that could be a total or one side. Only you know, so the app does not guess.';
+    const hi = jumpSide || below, big = pri => ({ display: 'block', width: '100%', textAlign: 'left', background: pri ? theme.text : theme.raised, color: pri ? theme.black : theme.text, border: 'none', borderRadius: 10, padding: '12px 14px', marginBottom: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700 }), small = pri => ({ display: 'block', fontSize: 11.5, fontWeight: 500, color: pri ? '#555' : theme.sub, marginTop: 2 });
+    if (ask.done !== undefined) return <Sheet eyebrow="Converted" title={ex.name} onClose={onClose}>
+      <div data-testid="ask-done" style={{ ...line, color: theme.up, marginBottom: 12 }}>{'Converted ' + ask.done + ' session' + (ask.done === 1 ? '' : 's') + ' and today’s unfinished sets to totals (' + S + ' + 2 × what you logged). A backup copy was saved.'}</div>
+      <div style={{ ...line, marginBottom: 12 }}>{'Not what you meant? Undo puts every number back exactly as it was.'}</div>
+      <button data-testid="ask-undo" onClick={async () => { await onConvert(ask.cutDk, { f: 'side', s: S }, ask.all, true); setAsk({ s: S }); }} style={{ ...chip(false), width: '100%', padding: '12px', marginBottom: 8, color: theme.text }}>{'Undo'}</button>
+      <PrimaryButton onClick={onClose} color={theme.accent} style={{ width: '100%' }}>{'Done'}</PrimaryButton>
+    </Sheet>;
+    return <Sheet eyebrow={'Per side saved · start ' + S} title="Convert earlier sessions?" onClose={onClose}>
+      <div style={{ ...line, marginBottom: 10 }}>{ex.name + ' has ' + hist.length + ' earlier session' + (hist.length === 1 ? '' : 's') + (jumpSide ? ', ' + n + ' of them look per side' : '') + '. Per side saves the total, so they need to be read the right way.'}</div>
+      <div data-testid="ask-clue" style={{ background: theme.carbon, borderRadius: 10, padding: '9px 12px', fontSize: 12, lineHeight: 1.45, color: theme.text, marginBottom: 10 }}>{clue}</div>
+      <div style={{ background: theme.carbon, borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.6, color: theme.text, marginBottom: 10 }}>{'Last per-side-looking session: ' + lastSide }<br /><span style={{ color: theme.sub }}>{'If it was per side: '}</span>{'becomes ' + (S + 2 * lastSide) + ' total (shown as ' + lastSide + '/side)'}<br /><span style={{ color: theme.sub }}>{'If it was already a total: '}</span>{'stays ' + lastSide + ' total (shown as ' + (lastSide - S) / 2 + '/side)'}</div>
+      <button data-testid="ask-convert" style={big(hi)} onClick={async () => { const c = await onConvert(cutDk, { f: 'side', s: S }, n === hist.length, false); setAsk({ s: S, done: c, cutDk, all: n === hist.length }); }}>{'They were per side. Convert'}<span style={small(hi)}>{(jumpSide ? 'Only the ' + n + ' sessions up to ' + formatShortDate(parseDateKey(cutDk)) : 'All ' + n + ' session' + (n === 1 ? '' : 's')) + ', plus today’s unfinished sets. Backup and Undo.'}</span></button>
+      <button data-testid="ask-leave" style={big(false)} onClick={onClose}>{'They were totals. Leave them'}<span style={small(false)}>{'Nothing changes.'}</span></button>
+      <div style={{ ...line, color: theme.muted, fontSize: 11.5 }}>{'You can run this again any time from the exercise menu, under Weight format.'}</div>
+    </Sheet>;
+  }
+  return <Sheet eyebrow={ex.name} title="Weight format" onClose={onClose}>
+    <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted, margin: '4px 0 2px' }}>{'How you type the weight'}</div>
+    <div role="radiogroup" aria-label="Weight format">{opts.map(o => <button key={o[0]} role="radio" aria-checked={f === o[0]} data-testid={'wf-' + o[0]} onClick={() => setF(o[0])} style={{ width: '100%', display: 'flex', gap: 10, textAlign: 'left', background: 'none', border: 'none', borderBottom: `1px solid ${theme.border}`, padding: '12px 0', cursor: 'pointer', fontFamily: 'inherit' }}>
+      <span style={{ width: 18, height: 18, borderRadius: 9, border: `2px solid ${f === o[0] ? theme.text : theme.muted}`, background: f === o[0] ? theme.text : 'transparent', flexShrink: 0, marginTop: 1 }} />
+      <span><span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: theme.text }}>{o[1]}</span><span style={{ display: 'block', fontSize: 11.5, color: theme.sub, marginTop: 2 }}>{o[2]}</span></span></button>)}</div>
+    {f === 'side' && <div style={{ margin: '12px 0 0' }}><div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted, marginBottom: 6 }}>{'Starting weight (the bar or the arms)'}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{startChoices(unit).map(c => <button key={c[1]} aria-pressed={custom === '' && st === c[0]} onClick={() => { setSt(c[0]); setCustom(''); }} style={chip(custom === '' && st === c[0])}>{c[1]}</button>)}
+        <input aria-label="Custom starting weight" inputMode="decimal" placeholder="Other" value={custom} onChange={e => setCustom(e.target.value.replace(/[^0-9.]/g, ''))} style={{ width: 70, background: theme.carbon, border: `1px solid ${theme.border}`, borderRadius: 7, color: theme.text, padding: '8px', fontSize: 13, fontFamily: 'inherit' }} /></div></div>}
+    <div style={{ ...line, margin: '12px 0' }}>{eg}</div>
+    <div style={{ ...line, marginBottom: 12 }}>{'This only changes how you type new sets. Sessions you already logged are not touched.'}</div>
+    <PrimaryButton disabled={!changed} onClick={() => { if (f === 'side' && F.f !== 'side' && hist.length) { onSave(cur, true); setAsk({ s: startN }); } else onSave(cur); }} color={theme.accent} style={{ width: '100%' }}>{'Save format'}</PrimaryButton>
+    {saved && hist.length > 0 && <div data-testid="convert" style={{ marginTop: 18, paddingTop: 14, borderTop: `1px solid ${theme.border}` }}>
+      <div style={{ fontSize: 14, fontWeight: 700, color: theme.text, marginBottom: 4 }}>{'Convert earlier sessions'}</div>
+      <div style={{ ...line, marginBottom: 8 }}>{'If you logged this per side before, turn those sessions into totals (' + F.s + ' + 2 × what you logged) so the chart lines up.'}</div>
+      {sug >= 0 ? <div style={{ ...line, color: theme.warn, marginBottom: 8 }}>{'The weights jump from ' + hist[sug].best + ' to ' + hist[sug + 1].best + ' after ' + formatShortDate(parseDateKey(hist[sug].dk)) + '. Later sessions already look like totals, so the cut is set there.'}</div> : null}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+        <button style={chip(cutIdx === hist.length - 1)} onClick={() => setCut(hist.length - 1)}>{'All ' + hist.length}</button>
+        {sug >= 0 && <button style={chip(cutIdx === sug)} onClick={() => setCut(sug)}>{'Up to ' + formatShortDate(parseDateKey(hist[sug].dk)) + ' · suggested'}</button>}
+      </div>
+      <div style={{ ...line, marginBottom: 10 }}>{'Example: ' + hist[Math.max(0, cutIdx)].best + ' becomes ' + (F.s + 2 * hist[Math.max(0, cutIdx)].best) + '. Your est. max target, if you set one, is not changed.'}</div>
+      {done === null ? <><PrimaryButton onClick={run} color={theme.accent} style={{ width: '100%' }}>{'Convert ' + (cutIdx + 1) + ' session' + (cutIdx ? 's' : '')}</PrimaryButton>
+        <button data-testid="convert-back" onClick={back} style={{ ...chip(false), width: '100%', marginTop: 8, padding: '11px', color: theme.text }}>{'Convert back: turn those totals into per side numbers'}</button>
+        <div style={{ ...line, fontSize: 11.5, color: theme.muted, marginTop: 6 }}>{'Convert back is for a conversion you did by mistake: each weight becomes (weight − ' + F.s + ') ÷ 2, so 65 goes back to ' + fmtNum((65 - F.s) / 2) + '.'}</div></>
+        : <div data-testid="converted" style={{ ...line, color: theme.up }}>{(done < 0 ? 'Converted back ' + (-done) : 'Converted ' + done) + ' session' + (Math.abs(done) === 1 ? '' : 's') + '. A backup copy was saved. '}<button onClick={async () => { if (await B.undoRestore()) location.reload(); }} style={{ background: 'none', border: 'none', color: theme.text, fontWeight: 800, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>{'Undo'}</button></div>}
+    </div>}
+  </Sheet>;
+}
+
+export function PlatesSheet({ ex, unit, F, target, onClose }) {
+  return <Sheet eyebrow={ex.name} title="Plates" onClose={onClose}><PlatesCalc unit={unit} F={F} target={target} /></Sheet>;
+}
+const PLATES = { lbs: [45, 35, 25, 10, 5, 2.5], kg: [25, 20, 15, 10, 5, 2.5, 1.25] };
+// Plates for one side, heaviest on the inside (next to the bar), lightest outside. An optional tool: nothing here changes your log.
+function PlatesCalc({ unit, F, target }) {
+  const list = PLATES[unit] || PLATES.lbs, step = list[list.length - 1], bars = startChoices(unit);
+  const [bar, setBar] = React.useState(bars[0][0]);
+  const base = F.f === 'side' ? F.s : bar;
+  const [w, setW] = React.useState(null);
+  const perSide = w !== null ? w : Math.max(0, Math.round(((target > base ? target : base) - base) / 2 / step) * step);
+  const out = []; let r = perSide; list.forEach(p => { while (r >= p - 1e-9) { out.push(p); r -= p; } }); r = Math.round(r * 100) / 100;
+  const cap = { fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted }, btn = { background: theme.raised, border: 'none', color: theme.text, borderRadius: 6, width: 32, height: 32, fontSize: 18, cursor: 'pointer', fontFamily: 'inherit' };
+  return <div data-testid="plates" style={{ marginTop: 18, paddingTop: 14, borderTop: `1px solid ${theme.border}` }}>
+    <div style={{ ...cap, marginBottom: 6 }}>{'Plates calculator · optional'}</div>
+    {F.f !== 'side' && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{bars.map(c => <button key={c[1]} aria-pressed={bar === c[0]} onClick={() => setBar(c[0])} style={chip(bar === c[0])}>{c[1]}</button>)}</div>}
+    <div style={{ background: theme.carbon, borderRadius: 10, padding: '10px 12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span style={{ fontSize: 13, color: theme.text }}>{'Weight on each side'}</span>
+        <span><button aria-label="Less" style={btn} onClick={() => setW(Math.max(0, perSide - step))}>{'−'}</button><b data-testid="plates-side" style={{ fontSize: 16, margin: '0 8px', color: theme.text }}>{fmtNum(perSide)}</b><button aria-label="More" style={btn} onClick={() => setW(perSide + step)}>{'+'}</button></span></div>
+      <div data-testid="plates-pic" style={{ margin: '12px 0 4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', height: 90 }}>
+          <div style={{ flex: 1, height: 8, background: theme.sub, borderRadius: '4px 0 0 4px' }} />
+          <div style={{ width: 8, height: 30, background: theme.muted, borderRadius: 2, marginLeft: 2, marginRight: 3 }} />
+          {out.map((p, i) => <div key={i} style={{ width: 12, height: 22 + p * (unit === 'kg' ? 1.7 : 0.75), background: '#4A4A50', border: '1px solid #6E6E73', borderRadius: 3, marginRight: 3 }} />)}
+          <div style={{ width: 20, height: 8, background: theme.sub, borderRadius: '0 4px 4px 0' }} />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: theme.muted, letterSpacing: '0.06em', textTransform: 'uppercase' }}><span>{'Bar, toward the middle'}</span><span>{'End of bar'}</span></div>
+      </div>
+      <div data-testid="plates-list" style={{ fontSize: 13, color: theme.text }}><span style={{ color: theme.sub }}>{'Each side, inside to outside: '}</span><b>{out.length ? out.map(fmtNum).join(' + ') : 'no plates'}</b></div>
+      <div style={{ fontSize: 13, color: theme.text, marginTop: 2 }}><span style={{ color: theme.sub }}>{'Bar ' + fmtNum(base) + ' + 2 × ' + fmtNum(perSide) + ' = '}</span><b data-testid="plates-total">{fmtNum(base + 2 * perSide) + ' ' + unit + ' total'}</b></div>
+      {r > 0 && <div style={{ fontSize: 12, color: theme.warn, marginTop: 4 }}>{fmtNum(r) + ' short of that with these plates.'}</div>}
+    </div>
+    <div style={{ fontSize: 11.5, color: theme.muted, marginTop: 6 }}>{'Starts at this week’s target. Nothing here changes your log.'}</div>
+  </div>;
 }
