@@ -14,11 +14,13 @@ import { HistoryTab } from '../components/progress/History.jsx';
 import { ExercisePage } from '../components/progress/ExercisePage.jsx';
 import { MilestonesPage } from '../components/progress/Milestones.jsx';
 import { parseDateKey } from '../utils.js';
+import { BodyScreen } from '../components/body/BodyScreen.jsx';
 
-const TABS = [['overview', 'Overview'], ['strength', 'Strength'], ['cardio', 'Cardio'], ['history', 'History']];
+const TABS = [['overview', 'Overview'], ['strength', 'Strength'], ['cardio', 'Cardio'], ['body', 'Body'], ['history', 'History']];
 
-export function ProgressScreen({ settings, sessions, rides, days, overrides, phases, notes = {}, onSaveSettings, onOpenProgram }) {
+export function ProgressScreen({ settings, sessions, rides, days, overrides, phases, notes = {}, onSaveSettings, onOpenProgram, onOpenSettings }) {
   const [seg, setSeg] = React.useState('overview'), [exId, setExId] = React.useState(null), [ms, setMs] = React.useState(false), [drill, setDrill] = React.useState(null), [page, setPage] = React.useState(null);
+  const bodyOn = !!(settings.body && settings.body.on), tabs = TABS.filter(([k]) => k !== 'body' || bodyOn), segOn = seg === 'body' && !bodyOn ? 'overview' : seg;
   const ctx = React.useMemo(() => ({ settings, sessions, rides, days, overrides, phases }), [settings, sessions, rides, days, overrides, phases]);
   const cons = React.useMemo(() => consistency(ctx), [ctx]), mil = React.useMemo(() => milestones(ctx, cons), [ctx, cons]), proj = React.useMemo(() => weekProjection(ctx), [ctx]);
   const ex = React.useMemo(() => trainedExercises(sessions, days, overrides), [sessions, days, overrides]);
@@ -35,11 +37,12 @@ export function ProgressScreen({ settings, sessions, rides, days, overrides, pha
   return <div style={{ padding: '16px 16px 0', fontFamily: theme.font }}>
     <Label style={{ marginBottom: 2 }}>{'Progress'}</Label>
     <div style={{ ...dispTitle, fontSize: 30, color: theme.text, marginBottom: 12 }}>{'Your Gains'}</div>
-    <div role="tablist" style={{ display: 'flex', gap: 4, background: theme.steel, border: 'none', borderRadius: 8, padding: 3, marginBottom: 12 }}>{TABS.map(([k, l]) => <button key={k} role="tab" data-testid={'seg-' + k} aria-selected={seg === k} onClick={() => setSeg(k)} style={{ flex: 1, border: 'none', borderRadius: 6, padding: '9px 0', fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: seg === k ? theme.text : 'transparent', color: seg === k ? theme.black : theme.muted }}>{l}</button>)}</div>
-    {seg === 'overview' && <Overview ctx={ctx} cons={cons} ms={mil} proj={proj} exName={exName} onMilestones={() => setMs(true)} onDrill={g => setDrill(g)} onProgram={onOpenProgram} onSaveSettings={onSaveSettings} onOpenWorkout={k => setPage(k)} />}
-    {seg === 'strength' && <StrengthTab ctx={ctx} ex={ex} onOpen={setExId} passProps={{ settings, sessions, days, overrides, phases }} />}
-    {seg === 'cardio' && <CardioTab ctx={ctx} onSaveSettings={onSaveSettings} />}
-    {seg === 'history' && <HistoryTab ctx={ctx} onOpenWorkout={k => setPage(k)} />}
+    <div role="tablist" style={{ display: 'flex', gap: 4, background: theme.steel, border: 'none', borderRadius: 8, padding: 3, marginBottom: 12 }}>{tabs.map(([k, l]) => <button key={k} role="tab" data-testid={'seg-' + k} aria-selected={segOn === k} onClick={() => setSeg(k)} style={{ flex: 1, border: 'none', borderRadius: 6, padding: '9px 0', fontSize: tabs.length > 4 ? 9 : 10, letterSpacing: tabs.length > 4 ? '0.04em' : '0.08em', textTransform: 'uppercase', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: segOn === k ? theme.text : 'transparent', color: segOn === k ? theme.black : theme.muted }}>{l}</button>)}</div>
+    {segOn === 'overview' && <Overview ctx={ctx} cons={cons} ms={mil} proj={proj} exName={exName} onMilestones={() => setMs(true)} onDrill={g => setDrill(g)} onProgram={onOpenProgram} onSaveSettings={onSaveSettings} onOpenWorkout={k => setPage(k)} />}
+    {segOn === 'strength' && <StrengthTab ctx={ctx} ex={ex} onOpen={setExId} passProps={{ settings, sessions, days, overrides, phases }} />}
+    {segOn === 'cardio' && <CardioTab ctx={ctx} onSaveSettings={onSaveSettings} />}
+    {segOn === 'body' && <BodyScreen settings={settings} ctx={ctx} onSaveSettings={onSaveSettings} onOpenSettings={onOpenSettings} />}
+    {segOn === 'history' && <HistoryTab ctx={ctx} onOpenWorkout={k => setPage(k)} />}
     {workout}
   </div>;
 }
