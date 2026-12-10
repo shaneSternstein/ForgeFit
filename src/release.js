@@ -2,6 +2,13 @@
 // People see the "What's new" screen once, the first time they open the app on a version they have not seen.
 // Write for the person using the app, in plain words: what changed and where to find it. Keep to 3 to 6 items.
 export const RELEASES = [
+  { version: '19.8', date: '2026-12-09', title: 'Better timers and warm-ups', items: [
+    { h: 'Holds keep running', t: 'A plank timer now keeps counting if you switch tabs or close the app. You can also type a time in the seconds box, or fix one after the hold.' },
+    { h: 'Progress for timed exercises', t: 'Planks and other holds now suggest a target: add 5 seconds when every set hits the bottom of the range, and make it harder once you hit the top.' },
+    { h: 'More beeps', t: 'Holds beep softly every 30 seconds so you know they are still going. Warm-up and cool-down timers now count down with beeps too. Both follow your timer beep volume.' },
+    { h: 'Left and right warm-ups', t: 'One-leg warm-ups like leg raises, split squats and knee circles now go left, then right.' },
+    { h: 'Update history', t: 'Settings now has a What\'s new row that lists every update, so you can catch up on anything you missed.' }
+  ] },
   { version: '19.7', date: '2026-12-09', title: 'Body measurements', cards: [
     { art: 'shape', h: 'Body, in Progress', t: 'A new Body tab draws your shape from tape measurements and updates it as you grow. It stays off until you turn it on.' },
     { art: 'grow', h: 'See where you grew', t: 'Growth mode lights the muscles that changed, from graphite to orange. Slide the timeline to watch it happen.' },
@@ -57,5 +64,14 @@ export const RELEASES = [
 export const APP_VERSION = RELEASES[0].version;
 const num = v => String(v).split('.').map(n => parseInt(n, 10) || 0);
 export const newer = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
-// Releases the person has not seen yet (newest first, at most 3). Nothing seen yet: just the latest.
-export const unseenReleases = seen => !seen ? RELEASES.slice(0, 1) : RELEASES.filter(r => newer(r.version, seen)).slice(0, 3);
+// Releases the person has not seen yet, newest first. Nothing seen yet: just the latest.
+// Picture cards: the newest big releases, up to MAX_CARDS cards in all (the newest big release always gets all of its cards). Releases without cards,
+// or big ones that did not fit, ride along on one "Also new" list (at most MAX_LIST of them). Anything left out stays in Settings > What's new.
+export const MAX_CARDS = 5, MAX_LIST = 4;
+export function unseenReleases(seen) {
+  if (!seen) return RELEASES.slice(0, 1);
+  const all = RELEASES.filter(r => newer(r.version, seen)), out = []; let cards = 0;
+  all.forEach(r => { if (r.cards && (!cards || cards + r.cards.length <= MAX_CARDS)) { cards += r.cards.length; out.push(r); } });
+  all.filter(r => !out.includes(r) && !r.cards).slice(0, MAX_LIST).forEach(r => out.push(r));
+  return all.filter(r => out.includes(r));
+}

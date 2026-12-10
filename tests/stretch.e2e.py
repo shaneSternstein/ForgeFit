@@ -14,10 +14,14 @@ def tick(pg, n):
     for _ in range(n): pg.clock.run_for(1000); pg.wait_for_timeout(25)
 side = lambda pg: tid(pg, 'player-side').inner_text().lower()
 
+FAKE = """(() => { window.__osc = [];
+  class G { constructor() { this.gain = { setValueAtTime() {}, exponentialRampToValueAtTime() {} }; } connect() {} }
+  class O { constructor() { this.frequency = { value: 0 }; } connect() {} start() { window.__osc.push(this.frequency.value); } stop() {} }
+  window.AudioContext = class { constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; } resume() {} createOscillator() { return new O(); } createGain() { return new G(); } }; })()"""
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 390, 'height': 844}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
-    pg.clock.install(time=datetime.datetime(today.year, today.month, today.day, 9, 0)); pg.goto('file://' + str(root / 'index.html'))
+    pg.add_init_script(FAKE); pg.clock.install(time=datetime.datetime(today.year, today.month, today.day, 9, 0)); pg.goto('file://' + str(root / 'index.html'))
     pg.evaluate("s => { localStorage.clear(); Object.entries(s).forEach(([k,v]) => localStorage.setItem('forgefit:'+k, JSON.stringify(v))) }", seed); pg.reload(); pg.wait_for_timeout(700)
 
     check(tid(pg, 'warm-card').count() == 1 and tid(pg, 'cool-card').count() == 1, 'warm-up and cool-down cards show on a training day')
@@ -45,7 +49,10 @@ with sync_playwright() as p:
     tid(pg, 'cool-play').click(); pg.wait_for_timeout(200)
     check(tid(pg, 'stretch-player').count() == 1 and tid(pg, 'player-time').inner_text() == '0:30', 'player opens on 0:30 (hold per side)')
     check('left' in side(pg), 'one-sided stretch starts on the left')
+    pg.evaluate('window.__osc.length = 0')
     tick(pg, 30)
+    o = pg.evaluate('window.__osc')
+    check(o == [1000, 1000, 1000, 880, 880, 1320, 1000], 'player beeps: ticks over the last 3 s, chime at zero, then a tick as the 3 s switch starts: ' + str(o))
     check('switch to right' in side(pg) and tid(pg, 'player-time').inner_text() == '0:03', 'time up: 3 second "Switch to right" countdown')
     tick(pg, 3)
     check('right' in side(pg) and tid(pg, 'player-time').inner_text() == '0:30', 'then the right side holds 0:30')
@@ -94,21 +101,23 @@ with sync_playwright() as p:
     check(shown, 'a training day in a future week shows warm-up and cool-down')
 
     # What's new
+    pg.evaluate("v => { const k = 'forgefit:backup:meta', o = JSON.parse(localStorage.getItem(k) || '{}'); if (v) o.seenVersion = v; else delete o.seenVersion; localStorage.setItem(k, JSON.stringify(o)); }", '19.6')
     pg.goto('file://' + str(root / 'index.html') + '#whatsnew'); pg.reload(); pg.wait_for_timeout(700)
     wn = tid(pg, 'whats-new'); txt = wn.inner_text().lower() if wn.count() else ''
     check(wn.count() == 1 and 'body, in progress' in txt and 'know where to measure' in txt, "What's new shows the Body cards")
-    check(pg.locator('[data-testid^=wn-card-]').count() == 4 and tid(pg, 'whats-new-next').inner_text().lower() == 'next', 'four cards with a Next button')
+    check(pg.locator('[data-testid^=wn-card-]').count() == 5 and tid(pg, 'whats-new-next').inner_text().lower() == 'next', 'four cards plus an Also new page, with a Next button')
     for _ in range(3): tid(pg, 'whats-new-next').click(); pg.wait_for_timeout(450)
-    check(tid(pg, 'whats-new-next').inner_text().lower() == 'turn it on' and tid(pg, 'whats-new-later').count() == 1, 'the last card offers Turn it on and Maybe later')
-    tid(pg, 'whats-new-later').click(); pg.wait_for_timeout(250)
-    check(tid(pg, 'whats-new').count() == 0 and pg.get_by_text('Body measurements').count() == 0, 'Maybe later closes it without opening Settings')
+    check(tid(pg, 'whats-new-next').inner_text().lower() == 'turn it on' and tid(pg, 'whats-new-after').count() == 1, 'the last card offers Turn it on and a way on to the Also new page')
+    tid(pg, 'whats-new-after').click(); pg.wait_for_timeout(450); tid(pg, 'whats-new-next').click(); pg.wait_for_timeout(250)
+    check(tid(pg, 'whats-new').count() == 0 and pg.get_by_text('Body measurements').count() == 0, 'finishing the pages closes it without opening Settings')
     meta = pg.evaluate("() => Object.keys(localStorage).map(k => localStorage.getItem(k)).filter(v => v && v.includes('seenVersion'))[0]")
-    check(meta and '"seenVersion":"19.7"' in meta, 'the seen version is remembered')
-    pg.evaluate("() => Object.keys(localStorage).forEach(k => { const v = localStorage.getItem(k); if (v && v.includes('seenVersion')) { const o = JSON.parse(v); delete o.seenVersion; localStorage.setItem(k, JSON.stringify(o)); } })")
+    check(meta and '"seenVersion":"19.8"' in meta, 'the seen version is remembered')
+    pg.evaluate("v => { const k = 'forgefit:backup:meta', o = JSON.parse(localStorage.getItem(k) || '{}'); if (v) o.seenVersion = v; else delete o.seenVersion; localStorage.setItem(k, JSON.stringify(o)); }", None)
     pg.goto('file://' + str(root / 'index.html') + '#whatsnew'); pg.reload(); pg.wait_for_timeout(700)
+    check('better timers' in tid(pg, 'whats-new').inner_text().lower() and pg.locator('[data-testid^=wn-card-]').count() == 0, 'a first open shows just the latest release, as plain notes')
     tid(pg, 'whats-new-done').click(); pg.wait_for_timeout(250)
     check(tid(pg, 'whats-new').count() == 0, 'Skip closes it')
-    pg.evaluate("() => Object.keys(localStorage).forEach(k => { const v = localStorage.getItem(k); if (v && v.includes('seenVersion')) { const o = JSON.parse(v); delete o.seenVersion; localStorage.setItem(k, JSON.stringify(o)); } })")
+    pg.evaluate("v => { const k = 'forgefit:backup:meta', o = JSON.parse(localStorage.getItem(k) || '{}'); if (v) o.seenVersion = v; else delete o.seenVersion; localStorage.setItem(k, JSON.stringify(o)); }", '19.6')
     pg.goto('file://' + str(root / 'index.html') + '#whatsnew'); pg.reload(); pg.wait_for_timeout(700)
     for _ in range(3): tid(pg, 'whats-new-next').click(); pg.wait_for_timeout(450)
     tid(pg, 'whats-new-next').click(); pg.wait_for_timeout(500)
@@ -122,6 +131,13 @@ with sync_playwright() as p:
     tid(pg, 'whats-new-after').click(); pg.wait_for_timeout(450)
     check(tid(pg, 'whats-new-next').inner_text().lower() == 'got it', 'the Also new page ends with Got it')
     tid(pg, 'whats-new-next').click(); pg.wait_for_timeout(250)
+    # update history in Settings lists every release, newest first, and closes
+    pg.get_by_label('Settings').first.click(); pg.wait_for_timeout(300)
+    tid(pg, 'open-history').scroll_into_view_if_needed(); tid(pg, 'open-history').click(); pg.wait_for_timeout(300)
+    h = tid(pg, 'whats-new').inner_text().lower()
+    check('update history' in h and 'v19.8' in h and 'v19.7' in h and 'v19.4' in h and h.index('v19.8') < h.index('v19.7') and h.index('v19.7') < h.index('v19.4'), 'Settings > What\'s new lists the updates, newest first')
+    tid(pg, 'whats-new-done').click(); pg.wait_for_timeout(250)
+    check(tid(pg, 'whats-new').count() == 0, 'the history closes')
     check(not errs, 'no console errors ' + str(errs[:3]))
     b.close()
 print('all passed' if not fails else str(fails) + ' failed'); sys.exit(1 if fails else 0)
