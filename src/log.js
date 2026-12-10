@@ -102,6 +102,26 @@ export function nextTarget(ex, last, prog, todayKey) {
   if (complete && even) return { kind: 'rep', weight: w, reps: clamp(aim + step), ...base };
   return { kind: 'repeat', weight: w, reps: clamp(aim), ...base };
 }
+// ---- bodyweight and to-failure exercises (dips, push-ups, pull-ups): more reps, then make it harder ----
+// Every set last time reached the same reps -> +step reps (up to the top of the range). All sets at the top -> add weight (when a jump is set)
+// or a harder variation, restarting at the bottom. "To failure" has no range: beat your weakest set by step. Short or missing sets, or 3+ weeks
+// away -> repeat.
+export function bodyTarget(ex, last, prog, todayKey) {
+  const p = prog || {}, mode = p.mode || 'reps', step = Math.min(Math.max(Math.round(p.step) || 1, 1), 3), jump = p.jump > 0 ? p.jump : 0;
+  if (mode === 'none' || exerciseKind(ex) !== 'bodyweight' || !last || !last.sets.length) return null;
+  const sets = last.sets, planned = Math.max(Number(ex.sets) || 0, 1), reps = sets.map(s => num(s.reps)).filter(v => v > 0); if (!reps.length) return null;
+  const band = parseBand(ex.reps), fail = !band, lo = band ? band.lo : 0, hi = band ? (band.hi > band.lo ? band.hi : band.lo) : 0;
+  const w = Math.max(0, ...sets.map(s => num(s.weight))), ref = Math.min(...reps), complete = sets.length >= planned, clamp = v => fail ? v : Math.min(Math.max(v, lo), hi);
+  const base = { bodyweight: true, fail, from: ref, fromReps: ref, lo, hi, n: sets.length, planned, lastSets: reps, w, jump, step };
+  const gap = todayKey && last.date ? Math.round((parseDateKey(todayKey) - parseDateKey(last.date)) / 86400000) : 0;
+  if (gap >= GAP_DAYS) return { kind: 'repeat', reps: clamp(ref), weight: w, gap: Math.round(gap / 7), ...base };
+  if (!fail && complete && ref >= hi) return jump > 0 ? { kind: 'up', reps: lo, weight: Math.round((w + jump) * 100) / 100, ...base } : { kind: 'up', reps: hi, weight: w, harder: true, ...base };
+  if (complete && (fail || ref >= lo)) return { kind: 'rep', reps: clamp(ref + step), weight: w, ...base };
+  return { kind: 'repeat', reps: clamp(ref), weight: w, ...base };
+}
+export const bodyWhy = (tg, ex) => tg.kind === 'up' ? 'Every set hit ' + tg.hi + ', the top of ' + ex.reps + '. ' + (tg.harder ? 'Make it harder: add weight or try a harder variation, then start back at ' + tg.lo + '.' : 'Add weight (or try a harder variation) and start back at ' + tg.lo + ' reps.')
+  : tg.kind === 'rep' ? (tg.fail ? 'Your weakest set was ' + tg.from + ' reps. Beat it.' : 'Every set reached ' + tg.from + ' reps or more last time, so add ' + (tg.reps - tg.from) + '.')
+  : tg.gap ? tg.gap + ' weeks since you last did this. Repeat it before you progress.' : tg.n < tg.planned ? 'Only ' + tg.n + ' of ' + tg.planned + ' sets last time.' : 'Reach ' + tg.lo + ' reps on every set to add reps.';
 // ---- timed holds (planks etc.): add seconds, then make it harder ----
 // Every set last time held at least the bottom of the range -> add `step` x 5 s (up to the top). Hitting the top on every set -> same hold, but
 // make it harder (a tougher variation or added weight). A short set, fewer sets than planned, or 3+ weeks away -> repeat.
@@ -203,7 +223,7 @@ export function musclesOf(ex, days, overrides, n = 3) {
   const v = groupVec(p); return Object.keys(v).filter(k => v[k] >= 0.15).sort((a, b) => v[b] - v[a]).slice(0, n);
 }
 export function swapCandidates(ex, ctx) {
-  const { settings, days, overrides, sessions, limit = 8 } = ctx, index = exerciseIndex(days, overrides), p0 = profileFor(ex.id, index, ex.name);
+  const { settings, days, overrides, sessions, limit = 8 } = ctx, index = exerciseIndex(days, overrides), p0 = profileFor(ex.id, index, ex.name, ex);
   if (!p0) return [];
   const v0 = groupVec(p0), eq = enabledEquipment(settings), inList = new Set((ctx.list || []).map(x => canon(x.name)));
   const lastDone = {}; Object.keys(sessions || {}).sort().forEach(k => Object.keys((sessions[k] && sessions[k].exercises) || {}).forEach(id => { if (workSets(sessions[k].exercises[id]).length) lastDone[id] = k; }));
@@ -211,7 +231,7 @@ export function swapCandidates(ex, ctx) {
   FULL_LIBRARY.forEach(x => {
     const key = canon(x.name); if (inList.has(key) || seen.has(key) || x.id === ex.id) return;
     if (!eq.has(x.equip) || (exerciseKind(x) === 'timed') !== (exerciseKind(ex) === 'timed')) return;
-    const pr = profileFor(x.id, index, x.name); if (!pr) return;
+    const pr = profileFor(x.id, index, x.name, x); if (!pr) return;
     const sim = cosine(v0, groupVec(pr)); if (sim < 0.6) return;
     seen.add(key);
     const done = lastDone[x.id] || lastDone[x.id.replace(/^lb_/, '')] || null;
