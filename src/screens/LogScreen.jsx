@@ -23,7 +23,7 @@ import { applyDayEdit } from '../program.js';
 import { weekChoices, isStarted } from '../move.js';
 import { BackupNudge } from '../components/BackupNudge.jsx';
 import { BodyNudge } from '../components/body/BodyNudge.jsx';
-import { fmtOf, setFormat, dispStr, totalStr, unitLabel, colLabel, formatName, convertSessions, convertTarget, convWeight } from '../weightFormat.js';
+import { toDisp, fmtOf, setFormat, dispStr, totalStr, unitLabel, colLabel, formatName, convertSessions, convertTarget, convWeight } from '../weightFormat.js';
 import { TargetBlock, HoldTargetBlock, holdLine, BodyTargetBlock, bodyLine, LastLine, NoteBlock, ProgPill, progLabel, targetLine, targetColor } from '../components/log/TargetBlock.jsx';
 import { newSet, buildSets, checkValues, dayPlan, defaultJump, estMinutes, exerciseKind, fmtNum, ghostFor, holdTarget, bodyTarget, jumpFor, lastPerformance, listSig, nextSetInfo, nextTime, nextTarget, progOf, parseBand, recapStats, replaceInTemplate, removeFromTemplate, templateHas, trendOf, setsDoneCount, WEEK_LETTERS, workSets, findPRs } from '../log.js';
 
@@ -239,6 +239,7 @@ export function LogScreen({ settings, sessions, rides, days, overrides, phases, 
       })}
     </div>
 
+
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 16px 0' }}>
       <div style={{ display: 'flex', gap: 6 }}>
       <button aria-label="Go to today" disabled={isToday} onClick={() => setR(0)} style={{ ...chipS(false), background: 'transparent', boxShadow: isToday ? 'none' : `inset 0 0 0 1px ${theme.border}`, color: isToday ? theme.muted : theme.text, cursor: isToday ? 'default' : 'pointer' }}>{isToday ? 'Today' : '↩ Today'}</button>
@@ -298,8 +299,10 @@ export function LogScreen({ settings, sessions, rides, days, overrides, phases, 
             <div style={{ display: 'grid', gridTemplateColumns: '30px 46px 1fr 1fr 44px', gap: 6, margin: '8px 0 4px', ...mono }}>
               <span>{'Set'}</span><span style={{ textAlign: 'center' }}>{'Last'}</span><span style={{ textAlign: 'center', gridColumn: kind === 'timed' ? '3 / span 2' : undefined }}>{kind === 'timed' ? 'Time' : kind === 'bodyweight' ? '+' + unit : colLabel(FO(x.id), unit)}</span>{kind !== 'timed' && <span style={{ textAlign: 'center' }}>{'Reps'}</span>}<span style={{ textAlign: 'center' }}>{'✓'}</span>
             </div>
-            {sets.map((s, i) => { if (!s.warm) n++; const gh = g[i] || {}, lg = lgh[i] || {}, lt = lg.weight ? (kind === 'timed' ? lg.weight + 's' : dispStr(FO(x.id), lg.weight) + '×' + (lg.reps || '?')) : '', rd = s.done && !s.warm && kind === 'loaded' && parseFloat(lg.reps) > 0 && parseFloat(s.reps) > 0 && parseFloat(s.weight) === parseFloat(lg.weight) ? (parseFloat(s.reps) - parseFloat(lg.reps)) : 0;
-              return <SetRow key={s.k || 'i' + i} F={FO(x.id)} kind={kind} set={s} num={n} ghost={gh} lastText={last ? lt : ''} trend={trendOf(s, lg)} repDelta={rd} readOnly={locked} holdOn={!!hold && hold.id === x.id && hold.i === i} holdElapsed={hold ? Math.floor((Date.now() - hold.start) / 1000) : 0}
+            {sets.map((s, i) => { if (!s.warm) n++; const gh = g[i] || {}, lg = lgh[i] || {}, lt = lg.weight ? (kind === 'timed' ? lg.weight + 's' : dispStr(FO(x.id), lg.weight) + '×' + (lg.reps || '?')) : '', cmp = s.done && !s.warm && kind === 'loaded', lw = parseFloat(lg.weight), sw = parseFloat(s.weight), F0 = FO(x.id),
+                rd = cmp && lw === sw && parseFloat(lg.reps) > 0 && parseFloat(s.reps) > 0 ? parseFloat(s.reps) - parseFloat(lg.reps) : null,
+                wd = cmp && lw > 0 && sw > 0 ? Math.round((toDisp(F0, sw) - toDisp(F0, lw)) * 100) / 100 : null;
+              return <SetRow key={s.k || 'i' + i} F={FO(x.id)} kind={kind} set={s} num={n} ghost={gh} lastText={last ? lt : ''} weightDelta={wd} repDelta={rd} readOnly={locked} holdOn={!!hold && hold.id === x.id && hold.i === i} holdElapsed={hold ? Math.floor((Date.now() - hold.start) / 1000) : 0}
                 onChange={(f, v) => editSet(x.id, i, { [f]: v })} onCheck={() => check(x, i)} onDelete={() => delSet(x, i)} onLabel={() => setSetMenuFor({ id: x.id, i })} onHoldStart={() => startHold(x, i)} />; })}
             {!locked && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '10px 0 4px' }}>
               <button onClick={() => addSet(x)} style={pillBtn}>{'+ Set'}</button>
