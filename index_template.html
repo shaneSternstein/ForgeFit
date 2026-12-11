@@ -16,7 +16,7 @@
 <style>
 /*FONT_CSS*/
   *{-webkit-tap-highlight-color:transparent;box-sizing:border-box;margin:0;padding:0}
-  html,body{background:#0B0B0C;overscroll-behavior-y:none;min-height:100vh;width:100%}
+  html,body{background:radial-gradient(120% 50% at 50% 0%,rgba(150,170,200,.07),transparent 70%) no-repeat #0A0B0D;background-attachment:fixed;overscroll-behavior-y:none;min-height:100vh;width:100%}
   body{font-family:FF,system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;color:#F5F5F5}
   input,button,select,textarea{font-family:inherit}
   input[type=number]{-moz-appearance:textfield}
@@ -26,6 +26,15 @@
   input[type=checkbox],input[type=range]{accent-color:#E0263A}
   input::placeholder,textarea::placeholder{color:#6E6E73;opacity:1}
   #root{min-height:100vh;width:100%}
+  /* Orange gradient controls: no outline. Just a hairline of shadow underneath so they sit on the surface. */
+  button[style*="rgb(214, 31, 53)"]:not([style*="padding-box"]){box-shadow:0 1px 2px rgba(0,0,0,.55)!important;border-color:transparent!important}
+  /* Dark controls (buttons, steppers, close and ? buttons, rest-timer buttons, day tiles on cards): a body a notch DARKER than the card they sit on, framed by a bright glint along the top and a faint cool hairline all round. */
+  button[style*="rgb(32, 35, 40)"]:not([aria-pressed="true"]),button[style*="rgb(34, 36, 40)"]:not([aria-pressed="true"]),button[style*="background: rgb(15, 16, 19)"]:not([aria-pressed="true"]),span[style*="rgb(32, 35, 40)"],button[style*="solid rgb(48, 52, 58)"]:not([aria-pressed="true"]){background:linear-gradient(180deg,rgba(255,255,255,.15) 0,rgba(255,255,255,0) 1px),linear-gradient(115deg,rgba(255,255,255,.06),rgba(255,255,255,0) 50%),linear-gradient(180deg,#1A1C20,#0F1114)!important;border-color:rgba(175,190,215,.2)!important;box-shadow:inset 0 0 0 1px rgba(175,190,215,.16),0 1px 2px rgba(0,0,0,.6)}
+  button[style*="dashed rgb(48, 52, 58)"]{background:rgba(255,255,255,.04)!important;border-color:rgba(175,190,215,.34)!important}
+  /* Empty fields sit below the card with a clear edge. */
+  input[style*="background: rgb(15, 16, 19)"]{border-color:#4B525B!important;box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
+  /* Week day tiles. */
+  button[aria-label^="Go to "]:not([style*="padding-box"]){background:linear-gradient(180deg,rgba(255,255,255,.14) 0,rgba(255,255,255,0) 1px),linear-gradient(180deg,#1E2125,#14161A)!important;box-shadow:inset 0 0 0 1px rgba(175,190,215,.16)}
 </style>
 </head>
 <body>

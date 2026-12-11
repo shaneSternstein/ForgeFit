@@ -42,7 +42,7 @@ export function WeekStrip({ week }) {
   return <div data-testid="week-strip-v16" style={{ display: 'flex', gap: 4, margin: '12px 0 2px' }}>{week.days.map((d, i) => {
     const col = (d.state === 'done' || d.state === 'upcoming' || d.state === 'today') && CATEGORY_COLORS[d.type] ? CATEGORY_COLORS[d.type] : d.state === 'done' ? theme.sub : d.state === 'missed' ? theme.border : theme.sub;
     const today = d.dk === toDateKey(getToday());
-    return <span key={d.dk} title={d.label || ''} style={{ flex: 1, height: 44, borderRadius: 7, position: 'relative', fontSize: 9.5, fontWeight: 700, letterSpacing: '0.06em', textAlign: 'center', paddingTop: 7, color: d.state === 'done' || today ? theme.text : theme.sub, background: d.state === 'before' || d.state === 'paused' ? 'transparent' : '#1E1E21', border: 'none', boxShadow: today ? `inset 0 0 0 1.5px ${AMBER}` : 'none', opacity: d.state === 'before' ? 0.3 : 1 }}>{LETTERS[i]}{d.state === 'done' && <span style={{ display: 'flex', justifyContent: 'center', marginTop: 2 }}><Icon name="check" size={12} color={theme.text} /></span>}
+    return <span key={d.dk} title={d.label || ''} style={{ flex: 1, height: 44, borderRadius: 7, position: 'relative', fontSize: 9.5, fontWeight: 700, letterSpacing: '0.06em', textAlign: 'center', paddingTop: 7, color: d.state === 'done' || today ? theme.text : theme.sub, background: today ? `linear-gradient(#1B1D21,#15171A) padding-box, ${theme.cta} border-box` : d.state === 'before' || d.state === 'paused' ? 'transparent' : theme.metal, border: today ? '2px solid transparent' : 'none', boxShadow: 'none', opacity: d.state === 'before' ? 0.3 : 1 }}>{LETTERS[i]}{d.state === 'done' && <span style={{ display: 'flex', justifyContent: 'center', marginTop: 2 }}><Icon name="check" size={12} color={theme.text} /></span>}
       {(d.state === 'done' || d.state === 'upcoming' || d.state === 'today' || d.state === 'missed') && <i style={{ position: 'absolute', left: 5, right: 5, bottom: 4, height: 3, borderRadius: 2, background: d.state === 'done' ? col : d.state === 'missed' ? theme.border : (col === theme.sub ? theme.sub : col) , opacity: d.state === 'upcoming' || d.state === 'today' ? 0.4 : 1 }} />}
       {d.state === 'paused' && <i style={{ position: 'absolute', left: 5, right: 5, bottom: 4, height: 3, borderRadius: 2, background: theme.border }} />}
     </span>;
@@ -93,7 +93,7 @@ export const Bar = ({ pct, color = 'linear-gradient(90deg,#C98A1A,#F4BF3F,#FFE7A
 // A small chip for the Log header.
 export function StreakChip({ cons, onClick }) {
   if (!cons || (!cons.weekStreak && !cons.dayStreak)) return null;
-  return <button data-testid="streak-chip" aria-label={cons.weekStreak + ' week streak, ' + cons.dayStreak + ' day streak'} onClick={onClick} style={{ background: theme.steel, border: 'none', borderRadius: 7, padding: '5px 10px', color: theme.text, fontSize: 12, fontWeight: 700, cursor: onClick ? 'pointer' : 'default', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{cons.weekStreak + ' wk · ' + cons.dayStreak + ' d'}</button>;
+  return <button data-testid="streak-chip" aria-label={cons.weekStreak + ' week streak, ' + cons.dayStreak + ' day streak'} onClick={onClick} style={{ background: theme.metal, border: 'none', borderRadius: 7, padding: '5px 10px', color: theme.text, fontSize: 12, fontWeight: 700, cursor: onClick ? 'pointer' : 'default', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{cons.weekStreak + ' wk · ' + cons.dayStreak + ' d'}</button>;
 }
 
 // One line for Welcome and the finish recap.

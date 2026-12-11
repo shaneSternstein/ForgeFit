@@ -113,7 +113,7 @@ export const PrimaryButton = ({
     disabled: a = false,
     small: o = false
   }) => <button onClick={e} disabled={a} style={{
-      background: i ? "transparent" : a ? theme.raised : t === theme.accent ? theme.btn : t,
+      background: i ? "transparent" : a ? theme.raised : t === theme.accent ? theme.cta : t,
       color: i ? t : a ? theme.muted : theme.white,
       border: i ? `1.5px solid ${t}` : "none",
       borderRadius: 8,
@@ -134,7 +134,7 @@ export const Card = ({
     style: t = {},
     ...rest
   }) => <div {...rest} style={{
-      background: theme.steel,
+      background: theme.metal,
       borderRadius: 10,
       padding: "13px 14px",
       marginBottom: 8,
@@ -179,7 +179,7 @@ export function DurationInput({
         flexDirection: "column",
         alignItems: "center",
         gap: 0,
-        background: theme.steel,
+        background: theme.metal,
         borderRadius: 8,
         overflow: "hidden",
         width: 70

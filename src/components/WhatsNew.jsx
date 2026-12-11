@@ -15,13 +15,13 @@ export function WhatsNew({ releases, onDone, onSettings, history }) {
       {releases.map((r, k) => <div key={r.version} data-testid={'release-' + r.version} style={{ marginTop: k ? 26 : 8 }}>
         {releases.length > 1 && <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted, marginBottom: 6 }}>{'v' + r.version + ' · ' + r.title}</div>}
         {releases.length === 1 && <div style={{ fontSize: 14, color: theme.sub, marginBottom: 10 }}>{r.title}</div>}
-        {r.items.map((it, i) => <div key={i} style={{ background: theme.steel, borderRadius: 10, padding: '13px 14px', marginBottom: 8 }}>
+        {r.items.map((it, i) => <div key={i} style={{ background: theme.metal, borderRadius: 10, padding: '13px 14px', marginBottom: 8 }}>
           <div style={{ fontSize: 14.5, fontWeight: 700, color: theme.text }}>{it.h}</div>
           <div style={{ fontSize: 12.5, color: theme.sub, lineHeight: 1.5, marginTop: 4 }}>{it.t}</div></div>)}
       </div>)}
     </div>
     <div style={{ padding: '10px 22px calc(18px + env(safe-area-inset-bottom, 0px))' }}>
-      <button data-testid="whats-new-done" onClick={onDone} style={{ display: 'block', width: '100%', background: theme.btn, border: 'none', borderRadius: 10, padding: '15px 4px', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{history ? 'Close' : 'Got it'}</button>
+      <button data-testid="whats-new-done" onClick={onDone} style={{ display: 'block', width: '100%', background: theme.cta, border: 'none', borderRadius: 10, padding: '15px 4px', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{history ? 'Close' : 'Got it'}</button>
     </div>
   </div>;
 }
@@ -44,7 +44,7 @@ function WhatsNewCards({ carded, plain, onDone, onSettings }) {
           <h1 style={{ ...dispTitle, fontSize: 30, lineHeight: 1.04, margin: '4px 0 10px', color: theme.text }}>{'Also new'}</h1>
           {c.list.map(r => <div key={r.version} data-testid={'release-' + r.version} style={{ marginBottom: 14 }}>
             <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: theme.muted, marginBottom: 6 }}>{'v' + r.version + ' \u00B7 ' + r.title}</div>
-            {r.items.map((it, j) => <div key={j} style={{ background: theme.steel, borderRadius: 10, padding: '13px 14px', marginBottom: 8 }}><div style={{ fontSize: 14.5, fontWeight: 700, color: theme.text }}>{it.h}</div><div style={{ fontSize: 12.5, color: theme.sub, lineHeight: 1.5, marginTop: 4 }}>{it.t}</div></div>)}</div>)}
+            {r.items.map((it, j) => <div key={j} style={{ background: theme.metal, borderRadius: 10, padding: '13px 14px', marginBottom: 8 }}><div style={{ fontSize: 14.5, fontWeight: 700, color: theme.text }}>{it.h}</div><div style={{ fontSize: 12.5, color: theme.sub, lineHeight: 1.5, marginTop: 4 }}>{it.t}</div></div>)}</div>)}
         </> : <>
           <WhatsNewArt art={c.art} />
           <h1 style={{ ...dispTitle, fontSize: 30, lineHeight: 1.04, margin: '18px 0 8px', color: theme.text }}>{c.h}</h1>
@@ -53,7 +53,7 @@ function WhatsNewCards({ carded, plain, onDone, onSettings }) {
     </div>
     <div aria-hidden="true" style={{ display: 'flex', gap: 6, justifyContent: 'center', padding: '12px 0 4px' }}>{pages.map((_, k) => <i key={k} style={{ width: k === i ? 18 : 6, height: 6, borderRadius: 3, background: k === i ? theme.btn : '#3a3a40', transition: 'width .2s' }} />)}</div>
     <div style={{ padding: '6px 22px calc(18px + env(safe-area-inset-bottom, 0px))', display: 'grid', gap: 6 }}>
-      <button data-testid="whats-new-next" onClick={primary} style={{ display: 'block', width: '100%', background: theme.btn, border: 'none', borderRadius: 10, padding: '15px 4px', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '0.02em' }}>{cta ? pg.cta || 'Open' : !last ? 'Next' : 'Got it'}</button>
+      <button data-testid="whats-new-next" onClick={primary} style={{ display: 'block', width: '100%', background: theme.cta, border: 'none', borderRadius: 10, padding: '15px 4px', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '0.02em' }}>{cta ? pg.cta || 'Open' : !last ? 'Next' : 'Got it'}</button>
       {cta ? <button data-testid={last ? 'whats-new-later' : 'whats-new-after'} onClick={last ? onDone : () => go(i + 1)} style={{ background: 'none', border: 'none', color: theme.sub, fontSize: 13, fontFamily: 'inherit', padding: 8, cursor: 'pointer' }}>{last ? 'Maybe later' : 'Next'}</button> : <div style={{ height: 33 }} />}
     </div>
   </div>;
